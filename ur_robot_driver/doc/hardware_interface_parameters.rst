@@ -1,5 +1,7 @@
 :github_url: https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/blob/main/ur_robot_driver/doc/hardware_interface_parameters.rst
 
+.. _hardware_interface_parameters:
+
 UR Hardware interface parameters
 ================================
 
@@ -110,12 +112,38 @@ Number of idle chars for the TX unit used for tool communication. Will be set as
 
 This can also be configured using the robot teach pendant. Remember to save the installation on the robot to keep the setting after reboot.
 
-tool_voltage (Required)
------------------------
+tool_voltage (default: "0")
+---------------------------
 
-Tool voltage that will be set as soon as the UR-Program on the robot is started. Note: This parameter is only evaluated, when the parameter "use_tool_communication" is set to ``true``. Then, this parameter is required.
+Tool voltage on connector T0 (exactly ``0``, ``12`` or ``24``) that will be set as soon as the UR-Program on the robot is started. Any other value, including a prefix such as ``12.5``, fails configuration and does not energize the connector. Note: This parameter is only evaluated, when the parameter "use_tool_communication" is set to ``true``.
+
+48 V is not valid on connector T0. Use ``tool_voltage_t2`` for the 48 V connector.
 
 This can also be configured using the robot teach pendant. Remember to save the installation on the robot to keep the setting after reboot.
+
+tool_voltage_t2
+---------------
+
+Voltage on connector T2 on Tool Flange V2 that will be set as soon as the UR-Program on the robot is started. Valid values are exactly ``0``, ``24`` and ``48``. Leave it empty to leave connector T2 unchanged. Note: This parameter is evaluated whether or not the parameter "use_tool_communication" is set to ``true``. Requires Tool Flange V2 on PolyScope X 10.15 or later.
+
+This can also be configured using the robot teach pendant. Remember to save the installation on the robot to keep the setting after reboot.
+
+use_currents_as_efforts (default: "false")
+------------------------------------------
+
+Selects which RTDE values are exported on the joint effort state interfaces.
+
+* When set to ``false`` (default), the driver reports the joint torques from the RTDE field
+  ``actual_current_as_torque``. This requires PolyScope >= 5.23.0 / 10.11.0. On older software
+  versions, configuring the hardware interface will fail.
+* When set to ``true``, the driver keeps the previous behavior and reports motor currents from
+  ``actual_current`` as efforts.
+* When set to ``false`` on robot software versions < 5.23.0 / 10.11.0, the driver will
+  fail to initialize, printing an error about the missing variable ``actual_current_as_torque`` on
+  the robot.
+
+This parameter can also be set through the ``use_currents_as_efforts`` launch argument of
+``ur_control.launch.py`` / ``ur_rsp.launch.py``.
 
 use_tool_communication (Required)
 ---------------------------------

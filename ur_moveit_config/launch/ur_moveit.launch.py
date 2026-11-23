@@ -67,7 +67,7 @@ def declare_arguments():
             DeclareLaunchArgument("launch_rviz", default_value="true", description="Launch RViz?"),
             DeclareLaunchArgument(
                 "ur_type",
-                description="Typo/series of used UR robot.",
+                description="Robot model of the used UR robot.",
                 choices=[
                     "ur3",
                     "ur5",
@@ -83,6 +83,9 @@ def declare_arguments():
                     "ur18",
                     "ur20",
                     "ur30",
+                    "ur10g-1750",
+                    "ur17g-1300",
+                    "ur18g-950",
                 ],
             ),
             DeclareLaunchArgument(

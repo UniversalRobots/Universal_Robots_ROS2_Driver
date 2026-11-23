@@ -1,3 +1,45 @@
+7.3.0 (2026-11-13)
+------------------
+* [fix] Start and end tool contact only once per request (`#2078 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2078>`_)
+* Add g-Series 48v T2 tool connector support (`#2049 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2049>`_)
+* [docs] Update motion controller compatibility in documentation (`#2070 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2070>`_)
+* [maint] Update goal time constraint for JTC to match upstream change (`#2065 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2065>`_)
+* Add launch support for g-series robots (`#2052 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2052>`_)
+* Write DOUT 0-7 to CO8-CO15 on a CB7 (`#2047 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2047>`_)
+* Add T1 connector I/Os (`#2048 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2048>`_)
+* Contributors: Christian Rishøj, Felix Exner, Rune Søe-Knudsen
+
+7.2.0 (2026-10-20)
+------------------
+* Migrate ur_robot_driver off deprecated Handle raw-pointer API (`#2033 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2033>`_)
+  Co-authored-by: Dr. Denis <denis.stogl@b-robotized.com>
+  Co-authored-by: Claude Sonnet 5 <noreply@anthropic.com>
+* [move_until_node] Do not force an illegal terminal transition on an unrequested CANCELED child result (`#2003 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2003>`_)
+  Co-authored-by: Claude Fable 5 <noreply@anthropic.com>
+* Make urscript_interface and dashboard_client startup interruptible (`#2006 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/2006>`_)
+* Specify minimum required PolyScopeX version in robot_state_helper output (`#1992 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1992>`_)
+* Allow using the actual torques as joint efforts (`#1551 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1551>`_)
+* Contributors: Christian Rishøj, Dr. Denis, Felix Exner
+
+7.1.0 (2026-09-10)
+------------------
+* Update dashboard client for 10.14.0 (`#1945 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1945>`_)
+* [RobotStateHelper] Fix worker thread lifecycle management (`#1950 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1950>`_)
+* Fix flaky quintic spline test in passthrough controller (`#1941 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1941>`_)
+* [Docs] Fix links to ROS 2 documentation (`#1958 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1958>`_)
+* Fix/passthrough controller handling very short trajectories (`#1940 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1940>`_)
+* Report operational status with mock hardware (`#1923 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1923>`_)
+* Fix a typo in launch file arg docstring (`#1917 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1917>`_)
+* suppress overrun warnings when blocking read (`#1927 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1927>`_)
+* Add Cartesian twist controller (`#1586 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1586>`_)
+* Use blocking read in controller manager (`#1760 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1760>`_)
+* Fix ``trajectory_until_node`` goal acceptance handshake (`#1909 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1909>`_)
+* Add note about blocked tool comm port (`#1904 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1904>`_)
+* Add autoconnect parameter to dashboard client (`#1881 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1881>`_)
+* Fix link to action_definitions doc page (`#1876 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1876>`_)
+* Fix whitespace errors (`#1869 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1869>`_)
+* Contributors: Atakan Efe Kanman, Christian Rishøj, Daniiiil1, Felix Exner, URJala
+
 7.0.0 (2026-07-09)
 ------------------
 * Allow setting payload inertia matrix via set_payload service   (`#1808 <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/issues/1808>`_)

@@ -69,11 +69,13 @@ def generate_launch_description():
     tool_device_name = LaunchConfiguration("tool_device_name")
     tool_tcp_port = LaunchConfiguration("tool_tcp_port")
     tool_voltage = LaunchConfiguration("tool_voltage")
+    tool_voltage_t2 = LaunchConfiguration("tool_voltage_t2")
     reverse_ip = LaunchConfiguration("reverse_ip")
     script_command_port = LaunchConfiguration("script_command_port")
     reverse_port = LaunchConfiguration("reverse_port")
     script_sender_port = LaunchConfiguration("script_sender_port")
     trajectory_port = LaunchConfiguration("trajectory_port")
+    use_currents_as_efforts = LaunchConfiguration("use_currents_as_efforts")
     blocking_read = LaunchConfiguration("blocking_read")
 
     script_filename = PathJoinSubstitution(
@@ -177,6 +179,9 @@ def generate_launch_description():
             "tool_voltage:=",
             tool_voltage,
             " ",
+            "tool_voltage_t2:=",
+            tool_voltage_t2,
+            " ",
             "reverse_ip:=",
             reverse_ip,
             " ",
@@ -192,6 +197,9 @@ def generate_launch_description():
             "trajectory_port:=",
             trajectory_port,
             " ",
+            "use_currents_as_efforts:=",
+            use_currents_as_efforts,
+            " ",
             "blocking_read:=",
             blocking_read,
         ]
@@ -205,7 +213,7 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "ur_type",
-            description="Typo/series of used UR robot.",
+            description="Robot model of the used UR robot.",
             choices=[
                 "ur3",
                 "ur5",
@@ -221,6 +229,9 @@ def generate_launch_description():
                 "ur18",
                 "ur20",
                 "ur30",
+                "ur10g-1750",
+                "ur17g-1300",
+                "ur18g-950",
             ],
         )
     )
@@ -427,6 +438,15 @@ def generate_launch_description():
     )
     declared_arguments.append(
         DeclareLaunchArgument(
+            "tool_voltage_t2",
+            default_value="",
+            description="Startup voltage for connector T2 (0, 24 or 48). Empty leaves T2 unchanged. "
+            "Applied when the robot program starts, whether or not use_tool_communication is "
+            "true. Requires Tool Flange V2 on PolyScope X 10.15 or later.",
+        )
+    )
+    declared_arguments.append(
+        DeclareLaunchArgument(
             "reverse_ip",
             default_value="0.0.0.0",
             description="IP that will be used for the robot controller to communicate back to the driver.",
@@ -458,6 +478,13 @@ def generate_launch_description():
             "trajectory_port",
             default_value="50003",
             description="Port that will be opened for trajectory control.",
+        )
+    )
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "use_currents_as_efforts",
+            default_value="false",
+            description="Report motor currents as efforts. When set to false, the torques as reported from the robot are used. Note that this requires software 5.23.0 / 10.11.0.",
         )
     )
     declared_arguments.append(

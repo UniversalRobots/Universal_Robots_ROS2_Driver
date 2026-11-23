@@ -15,6 +15,7 @@ robot family. Currently this contains:
 * A **io_and_status_controller** that allows setting I/O ports, controlling some UR-specific
   functionality and publishes status information about the robot.
 * A **tool_contact_controller** that exposes an action to enable the tool contact function on the robot.
+* A **twist_controller** that streams Cartesian TCP velocities to the robot.
 
 About this package
 ------------------
@@ -57,7 +58,7 @@ status information about the robot.
 Published topics
 """"""""""""""""
 
-* ``~/io_states [ur_msgs/msg/IOStates]``: Status of all I/O ports
+* ``~/io_states [ur_msgs/msg/IOStates]``: Status of all I/O ports (except T1 and T2)
 * ``~/robot_mode [ur_dashboard_msgs/msg/RobotMode]``: The current robot mode (e.g. ``POWER_OFF``,
   ``IDLE``, ``RUNNING``)
 * ``~/robot_program_running [std_msgs/msg/Bool]``: Publishes whether **the External Control
@@ -65,6 +66,23 @@ Published topics
 * ``~/safety_mode [ur_dashboard_msgs/msg/SafetyMode]``: The robot's current safety mode (e.g.
   ``PROTECTIVE_STOP``, ``ROBOT_EMERGENCY_STOP``, ``NORMAL``)
 * ``~/tool_data [ur_msgs/msg/ToolDataMsg]``: Information about the robot's tool configuration
+* ``~/tool_data_t1 [ur_msgs/msg/ToolDataT1Msg]``: Smart Panel (T1) inputs and outputs on a V2 tool flange
+* ``~/tool_data_t2 [ur_msgs/msg/ToolDataT2Msg]``: Measured voltage and current of connector T2.
+  A message is published only while the robot reports that connector T2 is present.
+
+Smart Panel (T1)
+""""""""""""""""
+
+``~/tool_data_t1`` publishes the Smart Panel signals on a V2 tool flange:
+
+* Left button, ``T1_DI0`` (``smart_panel_digital_in_states[0]``)
+* Center button, ``T1_DI1`` (``smart_panel_digital_in_states[1]``)
+* Right button, ``T1_DI2`` (``smart_panel_digital_in_states[2]``)
+* ``T1_CI0`` and ``T1_CI1`` (``configurable_digital_in_states``). This pair is a configurable
+  safety-rated 2PE and can be used as the Freedrive pair.
+* Smart Panel detect, ``T1_CONNECTED`` (``smart_panel_connected``)
+* Smart Panel LED, ``T1_DO0`` (``digital_out_states[0]``). ``digital_out_states`` is
+  ``T1_DO0``–``T1_DO3``.
 
 Advertised services
 """""""""""""""""""
@@ -126,6 +144,10 @@ filled with all joint names.
 
 A **goal time tolerance** of ``0.0`` means that no goal time tolerance is set and the action will
 not fail when execution takes too long.
+
+A goal tolerance of ``0.0`` disables the corresponding tolerance check. For example, a
+position tolerance of ``0.0`` means that the final joint position is not checked. The same
+applies to velocity and acceleration tolerances.
 
 Action interface / usage
 """"""""""""""""""""""""
@@ -209,6 +231,113 @@ Implementation details / dataflow
 * When the hardware reports that execution has been aborted (The ``passthrough_trajectory_abort``
   command interface), the action will be aborted.
 * When the action is preempted, execution on the hardware is preempted.
+
+.. _twist_controller:
+
+ur_controllers/TwistController
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+This controller streams Cartesian TCP velocities to the robot. It accepts velocity commands on a
+topic and forwards them to the hardware interface, which executes them using the URScript function
+``speedl(...)``.
+
+Unlike the ``forward_velocity_controller``, which commands joint-space velocities via ``speedj``,
+this controller commands tool-space velocities in the robot's ``base`` frame.
+
+.. warning::
+
+   With the twist controller, the user is responsible for sending commands that are safe and
+   achievable. The robot will try to follow commands as fast as possible without trajectory
+   planning.
+
+.. note::
+
+   The robot will scale down the execution speed if its safety limits or speed slider require it.
+   Unlike trajectory-based controllers, the twist controller does not automatically account for
+   this scaling. Monitor the :ref:`speed_scaling_state_broadcaster <speed_scaling_state_broadcaster>` to
+   detect when the robot is scaling down and adapt your commands accordingly.
+
+Parameters
+""""""""""
+
++---------------+--------+---------------+----------------------------------------+
+| Parameter name| Type   | Default value | Description                            |
+|               |        |               |                                        |
++---------------+--------+---------------+----------------------------------------+
+| ``tf_prefix`` | string | <empty>       | Urdf prefix of the corresponding arm   |
++---------------+--------+---------------+----------------------------------------+
+
+Topic interface / usage
+"""""""""""""""""""""""
+
+The controller provides the ``~/twist`` topic of type ``geometry_msgs/msg/TwistStamped`` for
+streaming velocity commands. To use this topic, the controller has to be in ``active`` state.
+
+The ``header.frame_id`` must be the robot's base frame (``base`` or ``${tf_prefix}base`` when using
+a prefixed robot). Commands in other frames are currently ignored.
+
+Linear velocities are given in m/s and angular velocities in rad/s. Both are expressed in the
+robot's ``base`` frame.
+
+When the controller is activated or deactivated, all velocity commands are reset to zero. While
+active, the last received command is held until a new message arrives.
+
+To activate the controller, first deactivate any other motion controller that claims the same
+hardware interfaces:
+
+.. code-block:: console
+
+   ros2 control switch_controllers --deactivate joint_trajectory_controller \
+     --activate twist_controller
+
+Example command to move the TCP slowly along the base x axis:
+
+.. code-block:: console
+
+   ros2 topic pub --rate 50 /twist_controller/twist geometry_msgs/msg/TwistStamped \
+     "{header: {frame_id: 'base'}, twist: {linear: {x: 0.05}}}"
+
+.. note::
+
+   For continuous motion, publish commands at a steady rate. When you stop publishing, the robot
+   will continue executing the last received velocity until you send a zero twist or deactivate the
+   controller.
+
+Controller compatibility
+""""""""""""""""""""""""
+
+The twist controller is mutually exclusive with all other motion controllers
+(``joint_trajectory_controller``, ``passthrough_trajectory_controller``,
+``forward_position_controller``, ``forward_velocity_controller``, ``forward_effort_controller``,
+``freedrive_mode_controller`` and ``motion_primitive_forward_controller``).
+It can be combined with the
+:ref:`tool_contact_controller <tool_contact_controller>` and the :ref:`force_mode_controller <force_mode_controller>`\*.
+
+.. note::
+   When combining force_mode and twist remember that force_mode will "claim" axes that aren't
+   available for twist commands anymore.
+
+Interfaces
+""""""""""
+
+In order to use this controller, the hardware has to export command interfaces for Cartesian
+velocities:
+
+.. code:: xml
+
+   <gpio name="${tf_prefix}twist">
+     <command_interface name="linear_velocity_x"/>
+     <command_interface name="linear_velocity_y"/>
+     <command_interface name="linear_velocity_z"/>
+     <command_interface name="angular_velocity_x"/>
+     <command_interface name="angular_velocity_y"/>
+     <command_interface name="angular_velocity_z"/>
+   </gpio>
+
+.. note::
+
+   The hardware component ensures that the twist command interfaces cannot be activated in
+   parallel to other streaming or trajectory command interfaces.
 
 .. _force_mode_controller:
 

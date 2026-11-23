@@ -77,7 +77,7 @@ def launch_setup(context):
                 "hardware_synchronization.expect_blocking_read_write": LaunchConfiguration(
                     "blocking_read"
                 ),
-                "overruns.print_warnings": NotSubstitution(LaunchConfiguration("headless_mode")),
+                "overruns.print_warnings": NotSubstitution(LaunchConfiguration("blocking_read")),
             },
             ParameterFile(controllers_file, allow_substs=True),
             # We use the tf_prefix as substitution in there, so that's why we keep it as an
@@ -231,6 +231,7 @@ def launch_setup(context):
         "freedrive_mode_controller",
         "tool_contact_controller",
         "motion_primitive_forward_controller",
+        "twist_controller",
     ]
     if activate_joint_controller.perform(context) == "true":
         controllers_active.append(initial_joint_controller.perform(context))
@@ -273,7 +274,7 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "ur_type",
-            description="Type/series of used UR robot.",
+            description="Robot model of the used UR robot.",
             choices=[
                 "ur3",
                 "ur5",
@@ -289,6 +290,9 @@ def generate_launch_description():
                 "ur18",
                 "ur20",
                 "ur30",
+                "ur10g-1750",
+                "ur17g-1300",
+                "ur18g-950",
             ],
         )
     )
@@ -491,6 +495,15 @@ def generate_launch_description():
     )
     declared_arguments.append(
         DeclareLaunchArgument(
+            "tool_voltage_t2",
+            default_value="",
+            description="Startup voltage for connector T2 (0, 24 or 48). Empty leaves T2 unchanged. "
+            "Applied when the robot program starts, whether or not use_tool_communication is "
+            "true. Requires Tool Flange V2 on PolyScope X 10.15 or later.",
+        )
+    )
+    declared_arguments.append(
+        DeclareLaunchArgument(
             "reverse_ip",
             default_value="0.0.0.0",
             description="IP that will be used for the robot controller to communicate back to the driver.",
@@ -522,6 +535,16 @@ def generate_launch_description():
             "trajectory_port",
             default_value="50003",
             description="Port that will be opened for trajectory control.",
+        )
+    )
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "use_currents_as_efforts",
+            default_value="false",
+            description=(
+                "Report motor currents as efforts. When set to false, the torques as reported "
+                "from the robot are used. Note that this requires software 5.23.0 / 10.11.0."
+            ),
         )
     )
     declared_arguments.append(
