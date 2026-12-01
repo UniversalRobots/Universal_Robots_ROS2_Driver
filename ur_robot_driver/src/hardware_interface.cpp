@@ -1471,74 +1471,13 @@ void URPositionHardwareInterface::configureToolConnectorT2()
               tool_t2_telemetry_ ? "is available" : "is not available");
 }
 
-void URPositionHardwareInterface::configureToolConnectorT2()
-{
-  const urcl::VersionInformation min_version = urcl::VersionInformation::fromString("10.15.0");
-  const auto flange_is_v2 = [this]() {
-    return ur_driver_->getRTDEWriter().getToolFlangeType() == urcl::ToolFlangeType::V2;
-  };
-  tool_t2_supported_ = ur_driver_->getVersion() >= min_version && flange_is_v2();
-
-  // Snapshot the fields the driver already requires. ignore_unavailable_outputs applies to the
-  // whole recipe, so a later check has to prove these survived when T2 fields were added.
-  const std::vector<std::string> required_recipe = ur_driver_->getRTDEOutputRecipe();
-  auto output_recipe = required_recipe;
-  bool added_t2_field = false;
-  if (tool_t2_supported_) {
-    for (const char* field : { "tool_output_voltage_2", "tool_output_current_2" }) {
-      if (std::find(output_recipe.begin(), output_recipe.end(), field) == output_recipe.end()) {
-        output_recipe.push_back(field);
-        added_t2_field = true;
-      }
-    }
-  }
-
-  // One reset covers both a control-frequency change and the extra T2 fields. ignore_unavailable is
-  // set only when we added fields, so a controller that rejects the T2 outputs drops those fields
-  // instead of failing startup.
-  const bool frequency_mismatch = ur_driver_->getControlFrequency() != info_.rw_rate;
-  if (frequency_mismatch || added_t2_field) {
-    ur_driver_->resetRTDEClient(output_recipe, ur_driver_->getRTDEInputRecipe(), info_.rw_rate, added_t2_field);
-    // The flange is UNKNOWN for a moment during the reset. Read it again and fail closed.
-    tool_t2_supported_ = ur_driver_->getVersion() >= min_version && flange_is_v2();
-    output_recipe = ur_driver_->getRTDEOutputRecipe();
-    if (added_t2_field) {
-      for (const auto& field : required_recipe) {
-        if (std::find(output_recipe.begin(), output_recipe.end(), field) == output_recipe.end()) {
-          throw std::runtime_error("RTDE output recipe lost required field '" + field +
-                                   "' while negotiating connector T2 telemetry.");
-        }
-      }
-    }
-  }
-
-  const bool has_voltage =
-      std::find(output_recipe.begin(), output_recipe.end(), "tool_output_voltage_2") != output_recipe.end();
-  const bool has_current =
-      std::find(output_recipe.begin(), output_recipe.end(), "tool_output_current_2") != output_recipe.end();
-  // Commands, including OFF, stay available when the T2 fields were rejected. Only the readings go away.
-  tool_t2_telemetry_ = tool_t2_supported_ && has_voltage && has_current;
-  // Wire value from the RTDE writer: 0 unknown, 1 V1, 2 V2.
-  tool_flange_type_ = static_cast<double>(ur_driver_->getRTDEWriter().getToolFlangeType());
-  if (!tool_t2_telemetry_) {
-    tool_output_voltage_2_copy_ = NO_NEW_CMD_;
-    tool_output_current_2_ = NO_NEW_CMD_;
-  }
-
-  RCLCPP_INFO(rclcpp::get_logger("URPositionHardwareInterface"),
-              "Connector T2 %s (PolyScope %s, tool flange %s). T2 telemetry %s.",
-              tool_t2_supported_ ? "is available" : "is not available", ur_driver_->getVersion().toString().c_str(),
-              urcl::toolFlangeTypeString(ur_driver_->getRTDEWriter().getToolFlangeType()).c_str(),
-              tool_t2_telemetry_ ? "is available" : "is not available");
-}
-
 void URPositionHardwareInterface::resetAsyncIO()
 {
   for (size_t i = 0; i < standard_dig_out_bits_cmd_.size(); ++i) {
     standard_dig_out_bits_cmd_[i] = NO_NEW_CMD_;
   }
 
-  for (size_t i = 0; i < 2; ++i) {
+  for (size_t i = 0; i < standard_analog_output_cmd_.size(); ++i) {
     standard_analog_output_cmd_[i] = NO_NEW_CMD_;
   }
 
@@ -1560,70 +1499,6 @@ void URPositionHardwareInterface::resetAsyncIO()
   resend_robot_program_cmd_ = NO_NEW_CMD_;
   zero_ftsensor_cmd_ = NO_NEW_CMD_;
   hand_back_control_cmd_ = NO_NEW_CMD_;
-}
-
-bool URPositionHardwareInterface::sendToolVoltageT2(const int voltage)
-{
-  if (ur_driver_ == nullptr) {
-    return false;
-  }
-  return ur_driver_->setToolVoltageT2(static_cast<urcl::ToolVoltage>(voltage));
-}
-
-void URPositionHardwareInterface::handleConnectorT2Voltage()
-{
-  const bool program_running = robot_program_running_.load(std::memory_order_relaxed);
-  if (!program_running) {
-    startup_tool_voltage_t2_sent_ = false;
-    startup_tool_voltage_t2_error_reported_ = false;
-  }
-
-  if (!std::isnan(tool_voltage_t2_cmd_)) {
-    const double requested = tool_voltage_t2_cmd_;
-    // Only a command handled while a program is connected replaces the configured startup voltage.
-    // A request processed while stopped must not leave the flag set, or the next program start
-    // would skip tool_voltage_t2.
-    if (program_running) {
-      startup_tool_voltage_t2_sent_ = true;
-    }
-    // Reject the command here so a robot without T2 reports failure instead of throwing from URCL.
-    // tool_voltage_t2_cmd_ is the snapshot taken by pull_command_mirrors, so it cannot change while
-    // setToolVoltageT2 runs. A command written to the handle during that call is overwritten when the
-    // mirrors are pushed, the same as every other async command.
-    bool success = false;
-    if (!tool_t2_supported_) {
-      RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"), "Connector T2 is not available on this robot. It "
-                                                                      "requires PolyScope X 10.15 or later and Tool "
-                                                                      "Flange V2.");
-      tool_voltage_t2_cmd_ = NO_NEW_CMD_;
-      io_async_success_ = false;
-    } else {
-      success = sendToolVoltageT2(static_cast<int>(requested));
-      // A driver that is not up yet has not accepted the command, so leave it pending.
-      if (ur_driver_ != nullptr || success) {
-        tool_voltage_t2_cmd_ = NO_NEW_CMD_;
-        io_async_success_ = success;
-      }
-    }
-  } else if (startup_tool_voltage_t2_.has_value() && !startup_tool_voltage_t2_sent_ && program_running) {
-    // Kept off the service command slot and its acknowledgement, so a runtime OFF request cannot be
-    // discarded or reported successful because of this write.
-    if (!tool_t2_supported_) {
-      RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"), "Connector T2 is not available on this robot. It "
-                                                                      "requires PolyScope X 10.15 or later and Tool "
-                                                                      "Flange V2.");
-      startup_tool_voltage_t2_sent_ = true;
-    } else if (sendToolVoltageT2(*startup_tool_voltage_t2_)) {
-      startup_tool_voltage_t2_sent_ = true;
-      startup_tool_voltage_t2_error_reported_ = false;
-    } else if (ur_driver_ != nullptr && !startup_tool_voltage_t2_error_reported_) {
-      RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"),
-                   "Setting the connector T2 startup voltage to %d failed. The driver will retry while the program is "
-                   "running.",
-                   *startup_tool_voltage_t2_);
-      startup_tool_voltage_t2_error_reported_ = true;
-    }
-  }
 }
 
 bool URPositionHardwareInterface::sendToolVoltageT2(const int voltage)
@@ -1813,15 +1688,13 @@ void URPositionHardwareInterface::checkAsyncIO()
 
 bool URPositionHardwareInterface::check_tool_contact_controller()
 {
-  static double cmd_state;
-  cmd_state = tool_contact_set_state_;
   bool write_success = true;
   if (ur_driver_ != nullptr) {
     // This runs in every write() cycle, while the controller keeps its command unchanged for as long
     // as tool contact is executing. processToolContactCommand() sends each request only once.
-    processToolContactCommand(
+    write_success = processToolContactCommand(
         tool_contact_set_state_, tool_contact_state_, tool_contact_result_,
-        [this]() { return ur_driver_->startToolContact(); }, [this]() { return ur_driver_->endToolContact(); });
+        [this]() { return startToolContactOnDriver(); }, [this]() { return endToolContactOnDriver(); });
   }
   return write_success;
 }
@@ -1845,6 +1718,12 @@ bool URPositionHardwareInterface::writeKeepaliveToDriver()
   return ur_driver_->writeKeepalive();
 }
 
+void URPositionHardwareInterface::tool_contact_callback(urcl::control::ToolContactResult result)
+{
+  tool_contact_result_ = static_cast<double>(result);
+  return;
+}
+
 bool URPositionHardwareInterface::startToolContactOnDriver()
 {
   return ur_driver_->startToolContact();
@@ -1853,12 +1732,6 @@ bool URPositionHardwareInterface::startToolContactOnDriver()
 bool URPositionHardwareInterface::endToolContactOnDriver()
 {
   return ur_driver_->endToolContact();
-}
-
-void URPositionHardwareInterface::tool_contact_callback(urcl::control::ToolContactResult result)
-{
-  tool_contact_result_ = static_cast<double>(result);
-  return;
 }
 
 void URPositionHardwareInterface::updateNonDoubleValues()
