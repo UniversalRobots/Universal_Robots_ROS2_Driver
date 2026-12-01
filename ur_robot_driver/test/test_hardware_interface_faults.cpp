@@ -970,7 +970,7 @@ TEST(HardwareInterfaceModeSwitchFaults, ToolContactStopFailureReturnsError)
   EXPECT_TRUE(hw.toolContactControllerRunning());
 }
 
-TEST(HardwareInterfaceModeSwitchFaults, ForceModeStopFailureStillStopsToolContact)
+TEST(HardwareInterfaceModeSwitchFaults, ForceModeStopFailureKeepsToolContactControllerAvailable)
 {
   URPositionHardwareInterfaceTestWrapper hw;
   hw.setStopForceModeAndToolContactRequested();
@@ -981,11 +981,30 @@ TEST(HardwareInterfaceModeSwitchFaults, ForceModeStopFailureStillStopsToolContac
 
   EXPECT_EQ(hw.perform_command_mode_switch({}, {}), return_type::ERROR);
   EXPECT_TRUE(hw.forceModeControllerRunning());
-  EXPECT_FALSE(hw.toolContactControllerRunning());
+  EXPECT_TRUE(hw.toolContactControllerRunning());
   EXPECT_TRUE(hw.positionControllerRunning());
+  EXPECT_EQ(hw.endToolContactCallCount(), 1);
 
   EXPECT_EQ(hw.write(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)), return_type::OK);
   EXPECT_EQ(hw.writeJointCommandCallCount(), 1);
+  EXPECT_EQ(hw.startToolContactCallCount(), 0);
+  EXPECT_EQ(hw.endToolContactCallCount(), 1);
+
+  hw.setToolContactControllerRunning(true, /*set_state=*/1.0);
+  EXPECT_EQ(hw.write(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)), return_type::OK);
+  hw.setToolContactControllerRunning(true, /*set_state=*/2.0);
+  EXPECT_EQ(hw.write(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)), return_type::OK);
+  EXPECT_EQ(hw.startToolContactCallCount(), 1);
+}
+
+TEST(HardwareInterfaceModeSwitchFaults, SuccessfulToolContactStopClearsRunningFlag)
+{
+  URPositionHardwareInterfaceTestWrapper hw;
+  hw.setStopToolContactRequested();
+
+  EXPECT_EQ(hw.perform_command_mode_switch({}, {}), return_type::OK);
+  EXPECT_FALSE(hw.toolContactControllerRunning());
+  EXPECT_EQ(hw.endToolContactCallCount(), 1);
 }
 
 TEST(HardwareInterfaceModeSwitchFaults, ToolContactStopFailureStillStopsForceMode)

@@ -1977,12 +1977,13 @@ hardware_interface::return_type URPositionHardwareInterface::perform_command_mod
 
   // Check controllers that can fail first
   bool tool_contact_stop_success = true;
-  if (stop_modes_.size() != 0 && std::find(stop_modes_[0].begin(), stop_modes_[0].end(),
-                                           StoppingInterface::STOP_TOOL_CONTACT) != stop_modes_[0].end()) {
+  const bool stop_tool_contact =
+      !stop_modes_.empty() && std::find(stop_modes_[0].begin(), stop_modes_[0].end(),
+                                        StoppingInterface::STOP_TOOL_CONTACT) != stop_modes_[0].end();
+  if (stop_tool_contact) {
     tool_contact_stop_success = endToolContactOnDriver();
     if (tool_contact_stop_success) {
-      tool_contact_controller_running_ = false;
-      tool_contact_result_ = 3.0;
+      resetToolContactOnStop(tool_contact_set_state_, tool_contact_state_, tool_contact_result_);
     }
   }
 
@@ -1996,7 +1997,13 @@ hardware_interface::return_type URPositionHardwareInterface::perform_command_mod
   }
 
   if (!force_mode_stop_success || !tool_contact_stop_success) {
+    push_command_mirrors(command_mirrors_, false);
     return hardware_return::ERROR;
+  }
+
+  // On failure the ROS controller stays active and must still be able to process subsequent goals.
+  if (stop_tool_contact) {
+    tool_contact_controller_running_ = false;
   }
 
   if (stop_modes_[0].size() != 0 && std::find(stop_modes_[0].begin(), stop_modes_[0].end(),
@@ -2037,12 +2044,6 @@ hardware_interface::return_type URPositionHardwareInterface::perform_command_mod
     resetMoprimCmdInterfaces();
     current_moprim_execution_status_ = MoprimExecutionState::IDLE;
     ready_for_new_moprim_ = false;
-  }
-  if (stop_modes_.size() != 0 && std::find(stop_modes_[0].begin(), stop_modes_[0].end(),
-                                           StoppingInterface::STOP_TOOL_CONTACT) != stop_modes_[0].end()) {
-    tool_contact_controller_running_ = false;
-    resetToolContactOnStop(tool_contact_set_state_, tool_contact_state_, tool_contact_result_);
-    ur_driver_->endToolContact();
   }
 
   if (stop_modes_.size() != 0 &&
