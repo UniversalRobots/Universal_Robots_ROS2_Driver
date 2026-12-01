@@ -21,17 +21,6 @@ pull_request_rules:
         labels:
           - jazzy
 
-  - name: Backport to kilted branch
-    conditions:
-      - base=main
-      - label=backport-kilted
-    actions:
-      backport:
-        branches:
-          - kilted
-        labels:
-          - kilted
-
   - name: Backport to lyrical branch
     conditions:
       - base=main
