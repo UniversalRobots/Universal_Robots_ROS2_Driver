@@ -1085,6 +1085,7 @@ void URPositionHardwareInterface::resetControllerState()
   passthrough_point_index_received_ = 0;
   passthrough_point_index_sent_ = 0;
   passthrough_trajectory_started_ = false;
+  trajectory_result_ = NO_TRAJECTORY_RESULT;
 
   force_mode_task_frame_.fill(NO_NEW_CMD_);
   force_mode_selection_vector_.fill(NO_NEW_CMD_);
