@@ -168,6 +168,23 @@ TEST(ToolContactRequestTest, LeftoverCommandAfterAStopSendsNothing)
   EXPECT_EQ(hw.state, STANDBY);
 }
 
+TEST(ToolContactRequestTest, StopSignalSurvivesWriteCyclesUntilAcknowledged)
+{
+  FakeHardwareInterface hw;
+  hw.write(ur_robot_driver::TOOL_CONTACT_WAITING_BEGIN);
+  hw.stopController();
+
+  hw.writeCycles(hw.command, CYCLES);
+  EXPECT_EQ(hw.command, ur_robot_driver::TOOL_CONTACT_ABORT);
+  EXPECT_EQ(hw.state, STANDBY);
+  EXPECT_EQ(hw.starts, 1);
+  EXPECT_EQ(hw.ends, 0);
+
+  hw.write(STANDBY);
+  hw.write(ur_robot_driver::TOOL_CONTACT_WAITING_BEGIN);
+  EXPECT_EQ(hw.starts, 2);
+}
+
 // A request that could not be sent is tried again for as long as the controller asks for it.
 TEST(ToolContactRequestTest, FailedRequestsAreRetried)
 {

@@ -306,6 +306,32 @@ controller_interface::return_type ToolContactController::update(const rclcpp::Ti
     return controller_interface::return_type::OK;
   };
 
+  RealtimeGoalHandlePtr active_goal;
+  const bool goal_read_success =
+      rt_active_goal_.try_get([&active_goal](const RealtimeGoalHandlePtr& goal) { active_goal = goal; });
+
+  const auto command = tool_contact_set_state_interface_->get().get_optional();
+  if (!command) {
+    RCLCPP_FATAL(get_node()->get_logger(), "Controller failed to read command interface, aborting.");
+    return controller_interface::return_type::ERROR;
+  }
+  // A failed mode switch can leave the controller active after the robot was told to stop.
+  if (command.value() == TOOL_CONTACT_ABORT) {
+    if (!goal_read_success) {
+      RCLCPP_ERROR(get_node()->get_logger(), "Failed to read active goal, deferring hardware abort acknowledgement.");
+      return controller_interface::return_type::OK;
+    }
+    if (active_goal) {
+      auto result = std::make_shared<ur_msgs::action::ToolContact::Result>();
+      active_goal->setAborted(result);
+    }
+    tool_contact_active_ = false;
+    tool_contact_abort_ = false;
+    tool_contact_enable_ = false;
+    write_success &= tool_contact_set_state_interface_->get().set_value(TOOL_CONTACT_STANDBY);
+    return exit_success_if_write_success("Controller failed to update command interface.");
+  }
+
   // Abort takes priority
   if (tool_contact_abort_) {
     tool_contact_abort_ = false;
@@ -318,8 +344,7 @@ controller_interface::return_type ToolContactController::update(const rclcpp::Ti
     return exit_success_if_write_success("Controller failed to update command interface.");
   }
 
-  // Read hardware state before the goal box so the start handshake can still be
-  // acknowledged if obtaining the goal handle fails due to contention.
+  // Acknowledge the start handshake even if reading the goal failed due to contention.
   std::optional<double> state_optional = tool_contact_state_interface_->get().get_optional();
   if (!state_optional) {
     RCLCPP_FATAL(get_node()->get_logger(), "Controller failed to read state interface, aborting.");
@@ -327,8 +352,7 @@ controller_interface::return_type ToolContactController::update(const rclcpp::Ti
   }
   const int state = static_cast<int>(state_optional.value());
 
-  RealtimeGoalHandlePtr active_goal;
-  if (!rt_active_goal_.try_get([&active_goal](const RealtimeGoalHandlePtr& goal) { active_goal = goal; })) {
+  if (!goal_read_success) {
     RCLCPP_ERROR(get_node()->get_logger(), "Failed to read active goal, skipping goal handling this cycle.");
 
     // Still acknowledge EXECUTING so startToolContact is not retriggered.
@@ -426,6 +450,7 @@ controller_interface::return_type ToolContactController::update(const rclcpp::Ti
     default:
       break;
   }
+
   if (active_goal) {
     active_goal->setFeedback(feedback_);
   }
