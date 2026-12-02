@@ -36,7 +36,7 @@
  *
  * \author  Mathias Fuhrer mathias.fuhrer@b-robotized.de
  * \date    2025-05-28 – Added support for usage with motion_primitives_controller
- * 
+ *
  * \author  Arthur Haffemayer arthur.haffemayer@gmail.com
  * \date    2026-08-19 - Added robot mode reading
  *
@@ -67,7 +67,6 @@
 #include "ur_robot_driver/robot_mode_data_consumer.hpp"
 #include "ur_robot_driver/dashboard_client_ros.hpp"
 #include "ur_dashboard_msgs/msg/robot_mode.hpp"
-#include "ur_msgs/msg/robot_mode_data_msg.hpp"
 
 // ROS
 #include "rclcpp/macros.hpp"
@@ -302,7 +301,7 @@ protected:
   double target_speed_fraction_;
   double speed_scaling_combined_;
   int32_t robot_mode_;
-  uint8_t robot_control_mode_ = ur_msgs::msg::RobotModeDataMsg::CONTROL_MODE_UNKNOWN;
+  RobotModeDataSnapshot robot_mode_data_;
   int32_t safety_mode_;
   std::bitset<4> robot_status_bits_;
   std::bitset<11> safety_status_bits_;
@@ -448,7 +447,7 @@ protected:
   double safety_mode_copy_;
   std::array<double, 4> robot_status_bits_copy_;
   std::array<double, 11> safety_status_bits_copy_;
-  double robot_control_mode_copy_ = ur_msgs::msg::RobotModeDataMsg::CONTROL_MODE_UNKNOWN;
+  std::array<double, ROBOT_MODE_DATA_INTERFACE_COUNT> robot_mode_data_copy_ = toInterfaceValues(robot_mode_data_);
   std::atomic<bool> robot_program_running_;
   std::atomic<bool> stop_requested_;
   bool non_blocking_read_;

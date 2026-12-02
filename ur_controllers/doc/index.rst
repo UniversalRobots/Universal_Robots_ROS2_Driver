@@ -637,7 +637,7 @@ Published topics
 * ``~/robot_mode_data [ur_msgs/msg/RobotModeDataMsg]``: The robot's mode data
 
 Currently the ``control_mode`` field is populated. It reports which control regime the robot
-controller is in, using the constants defined in ``ur_msgs/msg/RobotModeDataMsg``:
+controller is in, using the constants defined in ``ur_msgs/msg/ControlMode``:
 
 .. list-table::
    :header-rows: 1
@@ -645,16 +645,19 @@ controller is in, using the constants defined in ``ur_msgs/msg/RobotModeDataMsg`
    * - Constant
      - Value
      - Meaning
-   * - ``CONTROL_MODE_POSITION``
+   * - ``POSITION``
      - 0
      - Position control
-   * - ``CONTROL_MODE_TEACH``
+   * - ``TEACH``
      - 1
      - Freedrive (teach) mode
-   * - ``CONTROL_MODE_FORCE``
+   * - ``FORCE``
      - 2
      - Force mode
-   * - ``CONTROL_MODE_UNKNOWN``
+   * - ``TORQUE``
+     - 3
+     - Torque control
+   * - ``UNKNOWN``
      - 255
      - Not reported by the robot. Set by the driver until the primary interface has delivered its
        first package.

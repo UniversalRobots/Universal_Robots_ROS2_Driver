@@ -26,16 +26,17 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 // POSSIBILITY OF SUCH DAMAGE.
 
-  /*!\file
-   *
-   * \author  Arthur Haffemayer <arthur.haffemayer@gmail.com>
-   * \date    2026-08-03
-   *
-   */
+/*!\file
+ *
+ * \author  Arthur Haffemayer <arthur.haffemayer@gmail.com>
+ * \date    2026-08-03
+ *
+ */
 
 #ifndef UR_CONTROLLERS__UR_ROBOT_MODE_BROADCASTER_HPP_
 #define UR_CONTROLLERS__UR_ROBOT_MODE_BROADCASTER_HPP_
 
+#include <cstddef>
 #include <memory>
 
 #include <realtime_tools/realtime_publisher.hpp>
@@ -49,23 +50,40 @@ namespace ur_controllers
 {
 class URRobotModeBroadcaster : public controller_interface::ControllerInterface
 {
-  public:
-    URRobotModeBroadcaster();  
-    controller_interface::CallbackReturn on_init() override;
-    controller_interface::InterfaceConfiguration command_interface_configuration() const override;
-    controller_interface::InterfaceConfiguration state_interface_configuration() const override;
-    controller_interface::CallbackReturn on_configure(const rclcpp_lifecycle::State& previous_state) override;
-    controller_interface::CallbackReturn on_activate(const rclcpp_lifecycle::State& previous_state) override;
-    controller_interface::CallbackReturn on_cleanup(const rclcpp_lifecycle::State& previous_state) override;
-    controller_interface::return_type update(const rclcpp::Time& time, const rclcpp::Duration& period) override;
+public:
+  URRobotModeBroadcaster();
+  controller_interface::CallbackReturn on_init() override;
+  controller_interface::InterfaceConfiguration command_interface_configuration() const override;
+  controller_interface::InterfaceConfiguration state_interface_configuration() const override;
+  controller_interface::CallbackReturn on_configure(const rclcpp_lifecycle::State& previous_state) override;
+  controller_interface::CallbackReturn on_activate(const rclcpp_lifecycle::State& previous_state) override;
+  controller_interface::CallbackReturn on_cleanup(const rclcpp_lifecycle::State& previous_state) override;
+  controller_interface::return_type update(const rclcpp::Time& time, const rclcpp::Duration& period) override;
 
-  protected:
+protected:
+  // The sequence is that of the fields in ur_msgs/msg/RobotModeDataMsg.
+  enum StateInterfaces : size_t
+  {
+    TIMESTAMP = 0,
+    IS_ROBOT_CONNECTED,
+    IS_REAL_ROBOT_ENABLED,
+    IS_POWER_ON_ROBOT,
+    IS_EMERGENCY_STOPPED,
+    IS_PROTECTIVE_STOPPED,
+    IS_PROGRAM_RUNNING,
+    IS_PROGRAM_PAUSED,
+    ROBOT_MODE,
+    CONTROL_MODE,
+    TARGET_SPEED_FRACTION,
+    SPEED_SCALING,
+    TARGET_SPEED_FRACTION_LIMIT,
+  };
 
-    std::shared_ptr<realtime_tools::RealtimePublisher<ur_msgs::msg::RobotModeDataMsg>> robot_mode_publisher_;
-    ur_msgs::msg::RobotModeDataMsg robot_mode_msg_;
-    // Parameters from ROS for URRobotModeBroadcaster
-    std::shared_ptr<ur_robot_mode_broadcaster::ParamListener> param_listener_;
-    ur_robot_mode_broadcaster::Params params_;
+  std::shared_ptr<realtime_tools::RealtimePublisher<ur_msgs::msg::RobotModeDataMsg>> robot_mode_publisher_;
+  ur_msgs::msg::RobotModeDataMsg robot_mode_msg_;
+  // Parameters from ROS for URRobotModeBroadcaster
+  std::shared_ptr<ur_robot_mode_broadcaster::ParamListener> param_listener_;
+  ur_robot_mode_broadcaster::Params params_;
 };
-} // namespace ur_controllers
+}  // namespace ur_controllers
 #endif  // UR_CONTROLLERS__UR_ROBOT_MODE_BROADCASTER_HPP_

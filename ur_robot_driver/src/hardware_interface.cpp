@@ -375,7 +375,9 @@ URPositionHardwareInterface::on_export_state_interfaces()
 
   add_state_mirror(tf_prefix + "gpio", "robot_mode", &robot_mode_copy_);
 
-  add_state_mirror(tf_prefix + "gpio", "robot_control_mode", &robot_control_mode_copy_);
+  for (size_t i = 0; i < ROBOT_MODE_DATA_INTERFACE_COUNT; ++i) {
+    add_state_mirror(tf_prefix + ROBOT_MODE_DATA_GPIO, ROBOT_MODE_DATA_INTERFACE_NAMES[i], &robot_mode_data_copy_[i]);
+  }
 
   add_state_mirror(tf_prefix + "gpio", "safety_mode", &safety_mode_copy_);
 
@@ -1151,8 +1153,11 @@ hardware_interface::return_type URPositionHardwareInterface::read(const rclcpp::
     readData(data_package_buffer_, "payload", rtde_payload_mass_);
     readData(data_package_buffer_, "payload_cog", rtde_payload_cog_);
     readData(data_package_buffer_, "payload_inertia", rtde_payload_inertia_);
-    // RobotModeDataConsumer is registered against the primary client, so it writes the atomic directly at ~10 Hz
-    robot_control_mode_ = robot_mode_consumer_->control_mode();
+    // The receive thread of the primary client writes the RobotModeData at approximately 10 Hz. If that thread holds
+    // the lock at this moment, keep the last value.
+    if (const auto robot_mode_data = robot_mode_consumer_->tryGet()) {
+      robot_mode_data_ = *robot_mode_data;
+    }
 
     // required transforms
     extractToolPose();
@@ -1617,7 +1622,7 @@ void URPositionHardwareInterface::updateNonDoubleValues()
     tool_output_current_2_ = NO_NEW_CMD_;
   }
   robot_mode_copy_ = static_cast<double>(robot_mode_);
-  robot_control_mode_copy_ = static_cast<double>(robot_control_mode_);
+  robot_mode_data_copy_ = toInterfaceValues(robot_mode_data_);
   safety_mode_copy_ = static_cast<double>(safety_mode_);
   tool_mode_copy_ = static_cast<double>(tool_mode_);
   system_interface_initialized_ = initialized_ ? 1.0 : 0.0;

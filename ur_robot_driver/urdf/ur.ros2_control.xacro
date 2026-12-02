@@ -219,11 +219,6 @@
             <param name="initial_value">7</param>
           </xacro:if>
         </state_interface>
-        <state_interface name="robot_control_mode">
-          <xacro:if value="${use_mock_hardware}">
-            <param name="initial_value">0</param>
-          </xacro:if>
-        </state_interface>
         <state_interface name="robot_status_bit_0"/>
         <state_interface name="robot_status_bit_1"/>
         <state_interface name="robot_status_bit_2"/>
@@ -249,6 +244,75 @@
         <state_interface name="program_running">
           <xacro:if value="${use_mock_hardware}">
             <param name="initial_value">1</param>
+          </xacro:if>
+        </state_interface>
+      </gpio>
+
+      <!-- RobotModeData of the primary interface. The initial values are for mock hardware (a robot that runs in position control). -->
+      <gpio name="${tf_prefix}robot_mode_data">
+        <state_interface name="timestamp">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">0</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="is_robot_connected">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">1</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="is_real_robot_enabled">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">1</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="is_power_on_robot">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">1</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="is_emergency_stopped">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">0</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="is_protective_stopped">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">0</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="is_program_running">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">1</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="is_program_paused">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">0</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="robot_mode">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">7</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="control_mode">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">0</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="target_speed_fraction">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">1.0</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="speed_scaling">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">1.0</param>
+          </xacro:if>
+        </state_interface>
+        <state_interface name="target_speed_fraction_limit">
+          <xacro:if value="${use_mock_hardware}">
+            <param name="initial_value">1.0</param>
           </xacro:if>
         </state_interface>
       </gpio>
