@@ -118,7 +118,9 @@ jobs:
             awk '/ WARNING:colcon\.colcon_core\.package_augmentation\.check_dependency_constraint:/ {
               print
               failed = 1
-            } END { exit failed }' "$log"
+            } END { exit failed }' "$log" || exit $?
+            # colcon only checks dependencies discovered in the target workspace.
+            rosenv python3 "$TARGET_REPO_PATH/.github/scripts/check_underlay_dependency_versions.py" "$current_ws"
           OS_CODE_NAME: ${{ inputs.ros_distro == 'rolling' && 'resolute' || '' }}
           CMAKE_ARGS: >-
             -DUR_ROBOT_DRIVER_BUILD_INTEGRATION_TESTS=ON
