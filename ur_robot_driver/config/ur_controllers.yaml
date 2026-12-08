@@ -58,7 +58,7 @@ controller_manager:
     # position control, the robot will have a tracking error. However, limits will be enforced
     # from the currently reported position, effectively limiting the possible step size using the
     # joints' velocity limits. Until this is resolved, we will keep command limits non-enforced.
-    # Note: On Jazzy this is the default behavior, anyway. For Rolling / Kilted this defaults to
+    # Note: On Jazzy this is the default behavior, anyway. For Rolling this defaults to
     # true.
     enforce_command_limits: false
 
