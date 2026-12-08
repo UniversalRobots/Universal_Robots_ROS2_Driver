@@ -40,6 +40,7 @@ constexpr double TOOL_CONTACT_FAILURE_BEGIN = 4.0;
 constexpr double TOOL_CONTACT_WAITING_END = 5.0;
 constexpr double TOOL_CONTACT_SUCCESS_END = 6.0;
 constexpr double TOOL_CONTACT_FAILURE_END = 7.0;
+static constexpr double TOOL_CONTACT_ABORT = 8.0;
 
 enum class ToolContactRequest
 {
@@ -90,12 +91,17 @@ inline ToolContactRequest toolContactRequest(const double commanded_state, const
  * \param end_tool_contact Sends the end request to the robot, returns whether it was sent
  */
 template <typename StartToolContact, typename EndToolContact>
-void processToolContactCommand(const double commanded_state, double& state, double& result,
+bool processToolContactCommand(const double commanded_state, double& state, double& result,
                                StartToolContact&& start_tool_contact, EndToolContact&& end_tool_contact)
 {
+  bool write_success = true;
+  if (commanded_state == TOOL_CONTACT_ABORT) {
+    return write_success;
+  }
   switch (toolContactRequest(commanded_state, state)) {
     case ToolContactRequest::START:
-      if (start_tool_contact()) {
+      write_success = start_tool_contact();
+      if (write_success) {
         state = TOOL_CONTACT_EXECUTING;
         result = TOOL_CONTACT_EXECUTING;
       } else {
@@ -103,7 +109,8 @@ void processToolContactCommand(const double commanded_state, double& state, doub
       }
       break;
     case ToolContactRequest::END:
-      state = end_tool_contact() ? TOOL_CONTACT_SUCCESS_END : TOOL_CONTACT_FAILURE_END;
+      write_success = end_tool_contact();
+      state = write_success ? TOOL_CONTACT_SUCCESS_END : TOOL_CONTACT_FAILURE_END;
       break;
     case ToolContactRequest::NONE:
       if (commanded_state != TOOL_CONTACT_WAITING_BEGIN && commanded_state != TOOL_CONTACT_WAITING_END) {
@@ -111,24 +118,24 @@ void processToolContactCommand(const double commanded_state, double& state, doub
       }
       break;
   }
+  return write_success;
 }
 
 /*!
  * \brief Resets the tool contact interfaces when the tool contact controller is stopped.
  *
- * processToolContactCommand() no longer runs for a stopped controller, so it cannot bring the state
- * back from "executing"; left there, the first request after the next activation would be taken for
- * one that has already been sent. The controller also leaves its last command behind and only writes
- * standby again in on_activate(), after the hardware interface has been told that the controller is
- * running. A write() cycle in between must not act on that leftover command.
+ * The abort command stays in place until the controller acknowledges it with standby. This also
+ * aborts the goal if another stop fails and the controller remains active. After a successful
+ * deactivation, on_activate() clears the command instead. Resetting the state allows a subsequent
+ * goal to send a new start request.
  *
- * \param commanded_state Value of the tool contact command interface, reset to standby
+ * \param commanded_state Value of the tool contact command interface, set to abort until acknowledged
  * \param state Value of the tool contact state interface, reset to standby
  * \param result Value of the tool contact result interface, reset to "executing" (no result)
  */
 inline void resetToolContactOnStop(double& commanded_state, double& state, double& result)
 {
-  commanded_state = TOOL_CONTACT_STANDBY;
+  commanded_state = TOOL_CONTACT_ABORT;
   state = TOOL_CONTACT_STANDBY;
   result = TOOL_CONTACT_EXECUTING;
 }
