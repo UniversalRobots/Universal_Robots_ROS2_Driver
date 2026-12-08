@@ -51,6 +51,26 @@ controller_manager:
     tool_contact_controller:
       type: ur_controllers/ToolContactController
 
+<<<<<<< HEAD
+=======
+    gravity_update_controller:
+      type: ur_controllers/GravityUpdateController
+
+    twist_controller:
+      type: ur_controllers/TwistController
+
+    # The way this is currently implemented upstream doesn't really work for us. When using
+    # position control, the robot will have a tracking error. However, limits will be enforced
+    # from the currently reported position, effectively limiting the possible step size using the
+    # joints' velocity limits. Until this is resolved, we will keep command limits non-enforced.
+    # Note: On Jazzy this is the default behavior, anyway. For Rolling this defaults to
+    # true.
+    enforce_command_limits: false
+
+    motion_primitive_forward_controller:
+      type: motion_primitives_controllers/MotionPrimitivesForwardController
+
+>>>>>>> 83c7c97 (Mark Kilted EOL and remove workflows etc (#2107))
 speed_scaling_state_broadcaster:
   ros__parameters:
     state_publish_rate: 100.0
