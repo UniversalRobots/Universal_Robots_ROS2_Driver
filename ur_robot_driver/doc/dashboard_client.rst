@@ -5,6 +5,11 @@
 Dashboard client
 ================
 
+On PolyScope X, the dashboard client uses the Robot API, which is available from version 10.11.0
+onwards. For a version compatibility overview of the functions, see the `PolyScope compatibility
+<https://docs.universal-robots.com/Universal_Robots_ROS_Documentation/rolling/doc/ur_client_library/doc/polyscope_compatibility.html>`_
+documentation.
+
 Advertised Services
 -------------------
 

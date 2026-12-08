@@ -1347,9 +1347,8 @@ hardware_interface::return_type URPositionHardwareInterface::write(const rclcpp:
       write_success = ur_driver_->writeFreedriveControlMessage(urcl::control::FreedriveControlMessage::FREEDRIVE_NOOP);
 
     } else if (passthrough_trajectory_controller_running_) {
-      write_success = writeTrajectoryControlMessageToDriver(
-          urcl::control::TrajectoryControlMessage::TRAJECTORY_NOOP, 0,
-          urcl::RobotReceiveTimeout::millisec(1000 * 5.0 / static_cast<double>(info_.rw_rate)));
+      write_success = writeTrajectoryControlMessageToDriver(urcl::control::TrajectoryControlMessage::TRAJECTORY_NOOP, 0,
+                                                            urcl::RobotReceiveTimeout::millisec(500));
       write_success = write_success && check_passthrough_trajectory_controller();
 
     } else if (motion_primitives_forward_controller_running_) {
