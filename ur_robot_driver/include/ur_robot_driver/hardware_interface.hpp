@@ -61,6 +61,7 @@
 #include "ur_client_library/ur/ur_driver.h"
 #include "ur_client_library/ur/instruction_executor.h"
 #include "ur_client_library/ur/robot_receive_timeout.h"
+#include "ur_client_library/ur/tool_communication_forwarder.h"
 #include "ur_robot_driver/dashboard_client_ros.hpp"
 #include "ur_dashboard_msgs/msg/robot_mode.hpp"
 
@@ -471,6 +472,9 @@ protected:
 
   std::shared_ptr<urcl::UrDriver> ur_driver_;  // changed to shared_ptr for instruction_executer
   std::shared_ptr<std::thread> async_thread_;
+
+  // Relays the robot's tool communication (RS485) to a local PTY, if use_tool_communication is set.
+  std::unique_ptr<urcl::ToolCommForwarder> tool_comm_forwarder_;
 
   std::atomic_bool rtde_comm_has_been_started_ = false;
 
