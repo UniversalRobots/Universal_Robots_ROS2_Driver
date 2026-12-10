@@ -34,7 +34,6 @@ from launch.actions import (
     DeclareLaunchArgument,
     IncludeLaunchDescription,
     OpaqueFunction,
-    ExecuteProcess,
 )
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import AnyLaunchDescriptionSource
@@ -46,7 +45,7 @@ from launch.substitutions import (
 )
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterFile
-from launch_ros.substitutions import FindPackagePrefix, FindPackageShare
+from launch_ros.substitutions import FindPackageShare
 
 
 def launch_setup(context):
@@ -64,9 +63,6 @@ def launch_setup(context):
     rviz_config_file = LaunchConfiguration("rviz_config_file")
     headless_mode = LaunchConfiguration("headless_mode")
     launch_dashboard_client = LaunchConfiguration("launch_dashboard_client")
-    use_tool_communication = LaunchConfiguration("use_tool_communication")
-    tool_device_name = LaunchConfiguration("tool_device_name")
-    tool_tcp_port = LaunchConfiguration("tool_tcp_port")
 
     control_node = Node(
         package="controller_manager",
@@ -110,29 +106,6 @@ def launch_setup(context):
             {"headless_mode": headless_mode},
             {"robot_ip": robot_ip},
         ],
-    )
-
-    tool_comm_path = PathJoinSubstitution(
-        [
-            FindPackagePrefix("ur_client_library"),
-            "lib",
-            "ur_client_library",
-            "tool_communication.py",
-        ]
-    )
-
-    tool_communication_script = ExecuteProcess(
-        name="ur_tool_comm",
-        condition=IfCondition(use_tool_communication),
-        cmd=[
-            tool_comm_path,
-            robot_ip,
-            "--tcp-port",
-            tool_tcp_port,
-            "--device-name",
-            tool_device_name,
-        ],
-        output="screen",
     )
 
     urscript_interface = Node(
@@ -255,7 +228,6 @@ def launch_setup(context):
         control_node,
         dashboard_client_node,
         robot_state_helper_node,
-        tool_communication_script,
         controller_stopper_node,
         urscript_interface,
         rsp,
