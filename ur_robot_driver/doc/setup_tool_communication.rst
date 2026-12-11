@@ -86,12 +86,25 @@ example, as users usually don't have the access rights to create new files there
 
 For all the other tool parameters seen above, please refer to the Universal Robots user manual.
 
+The device file is created by the hardware interface itself while the
+hardware component is being configured. It exists as soon as the hardware component is configured
+and stays in place until it is cleaned up / shut down. The TCP connection to the robot's
+ToolComm Forwarder URCap is established in the background and re-established automatically if it
+drops (e.g. robot reboot). While disconnected, data written to the device is discarded.
+The robot address is resolved once during configuration. While the relay is running, it holds a
+lock on ``<tool_device_name>.lock``, so that only one relay can use the device at a time.
+
+If a device driver must not start before the device exists, start it after the hardware component
+has been configured, e.g. after a controller spawner has finished, or let it retry opening the device.
+
 More information can be found at `Universal_Robots_ToolComm_Forwarder_URCap <https://github.com/UniversalRobots/Universal_Robots_ToolComm_Forwarder_URCap>`_.
-The convenience script for ``socat`` call is `here <https://github.com/UniversalRobots/Universal_Robots_ROS2_Driver/blob/main/ur_robot_driver/scripts/tool_communication.py>`_ for ROS2 driver and can be run by:
+For setups without the ROS driver, the standalone ``socat`` based ``tool_communication.py`` script
+from ``ur_client_library`` can be used. Do not run it in parallel to the driver with
+``use_tool_communication`` enabled:
 
 .. code-block:: bash
 
-   $ ros2 run ur_robot_driver tool_communication.py --ros-args -p robot_ip:=192.168.56.101 -p device_name:=/tmp/ttyUR
+   $ ros2 run ur_client_library tool_communication.py 192.168.56.101 --device-name /tmp/ttyUR
 
 Connector T2 (48 V)
 -------------------

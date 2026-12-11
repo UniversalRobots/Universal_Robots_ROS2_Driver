@@ -774,6 +774,51 @@ URPositionHardwareInterface::on_configure(const rclcpp_lifecycle::State& previou
   // own hash matching your actual robot.
   const std::string calibration_checksum = info_.hardware_parameters["kinematics/hash"];
 
+  // Kept local until configuration succeeded, so that every early error return tears it down again.
+  std::unique_ptr<urcl::ToolCommForwarder> tool_comm_forwarder;
+  if (use_tool_communication) {
+    // Expose the tool's RS485 interface as a local PTY at 'tool_device_name' and relay it to the
+    // robot's ToolComm Forwarder URCap at 'tool_tcp_port'. The device is created synchronously
+    // here, i.e. it exists once this hardware component is configured. The TCP connection is
+    // (re-)established in the background.
+    auto get_param = [this](const std::string& name, const std::string& default_value) {
+      const auto it = info_.hardware_parameters.find(name);
+      return (it == info_.hardware_parameters.end() || it->second.empty()) ? default_value : it->second;
+    };
+    const std::string tool_device_name = get_param("tool_device_name", "/tmp/ttyUR");
+    const std::string tool_tcp_port_parameter = get_param("tool_tcp_port", "54321");
+    int tool_tcp_port = 0;
+    try {
+      // The whole string has to be consumed, std::stoi("54321abc") would return 54321.
+      std::size_t parsed_chars = 0;
+      tool_tcp_port = std::stoi(tool_tcp_port_parameter, &parsed_chars);
+      if (parsed_chars != tool_tcp_port_parameter.size()) {
+        tool_tcp_port = 0;
+      }
+    } catch (const std::logic_error&) {
+      tool_tcp_port = 0;
+    }
+    if (tool_tcp_port <= 0 || tool_tcp_port > 65535) {
+      RCLCPP_FATAL(rclcpp::get_logger("URPositionHardwareInterface"),
+                   "tool_tcp_port must be an integer in [1, 65535], got '%s'", tool_tcp_port_parameter.c_str());
+      return hardware_interface::CallbackReturn::ERROR;
+    }
+    tool_comm_forwarder =
+        std::make_unique<urcl::ToolCommForwarder>(robot_ip, static_cast<uint16_t>(tool_tcp_port), tool_device_name);
+    try {
+      tool_comm_forwarder->start();
+    } catch (const std::exception& e) {
+      RCLCPP_FATAL(rclcpp::get_logger("URPositionHardwareInterface"),
+                   "Failed to set up tool communication device '%s': %s", tool_device_name.c_str(), e.what());
+      return hardware_interface::CallbackReturn::ERROR;
+    }
+    RCLCPP_INFO(rclcpp::get_logger("URPositionHardwareInterface"), "Tool communication device '%s' -> '%s' created.",
+                tool_device_name.c_str(), tool_comm_forwarder->slaveName().c_str());
+    // Give the connection a moment, so it is usually up once configuration finishes. Not fatal, the
+    // forwarder keeps retrying in the background (e.g. if the URCap is started later).
+    tool_comm_forwarder->waitForConnection(std::chrono::seconds(2));
+  }
+
   RCLCPP_INFO(rclcpp::get_logger("URPositionHardwareInterface"), "Initializing driver...");
   std::string ur_type = info_.hardware_parameters["ur_type"];
   auto expected_type = robotTypeFromString(ur_type);
@@ -1005,6 +1050,8 @@ URPositionHardwareInterface::on_configure(const rclcpp_lifecycle::State& previou
   ur_driver_->registerToolContactResultCallback(
       std::bind(&URPositionHardwareInterface::tool_contact_callback, this, std::placeholders::_1));
 
+  tool_comm_forwarder_ = std::move(tool_comm_forwarder);
+
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
@@ -1051,6 +1098,7 @@ hardware_interface::CallbackReturn URPositionHardwareInterface::stop()
 
   instruction_executor_.reset();
   ur_driver_.reset();
+  tool_comm_forwarder_.reset();
 
   RCLCPP_INFO(rclcpp::get_logger("URPositionHardwareInterface"), "System successfully stopped!");
 
