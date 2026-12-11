@@ -98,12 +98,13 @@ If a device driver must not start before the device exists, start it after the h
 has been configured, e.g. after a controller spawner has finished, or let it retry opening the device.
 
 More information can be found at `Universal_Robots_ToolComm_Forwarder_URCap <https://github.com/UniversalRobots/Universal_Robots_ToolComm_Forwarder_URCap>`_.
-For setups without the ROS driver, the standalone ``socat`` based script can still be used. Do not
-run it in parallel to the driver with ``use_tool_communication`` enabled:
+For setups without the ROS driver, the standalone ``socat`` based ``tool_communication.py`` script
+from ``ur_client_library`` can be used. Do not run it in parallel to the driver with
+``use_tool_communication`` enabled:
 
 .. code-block:: bash
 
-   $ ros2 run ur_robot_driver tool_communication.py --ros-args -p robot_ip:=192.168.56.101 -p device_name:=/tmp/ttyUR
+   $ ros2 run ur_client_library tool_communication.py 192.168.56.101 --device-name /tmp/ttyUR
 
 Connector T2 (48 V)
 -------------------
