@@ -40,6 +40,7 @@
 #include <type_traits>
 
 #include <ur_msgs/msg/control_mode.hpp>
+#include <ur_msgs/msg/robot_mode.hpp>
 
 #include "rclcpp/qos.hpp"
 #include "rclcpp/time.hpp"
@@ -122,6 +123,7 @@ URRobotModeBroadcaster::on_activate(const rclcpp_lifecycle::State& /*previous_st
 {
   // Start from an empty message, so that no field keeps a value from an earlier activation.
   robot_mode_msg_ = ur_msgs::msg::RobotModeDataMsg();
+  robot_mode_msg_.robot_mode = ur_msgs::msg::RobotMode::UNKNOWN;
   robot_mode_msg_.control_mode = ur_msgs::msg::ControlMode::UNKNOWN;
   return controller_interface::CallbackReturn::SUCCESS;
 }

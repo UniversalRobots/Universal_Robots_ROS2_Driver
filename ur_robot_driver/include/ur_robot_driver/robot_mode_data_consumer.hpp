@@ -45,8 +45,8 @@
 #include "ur_client_library/primary/primary_consumer.h"
 #include "ur_client_library/primary/robot_message/error_code_message.h"
 #include "ur_client_library/primary/robot_state/robot_mode_data.h"
-#include "ur_client_library/ur/datatypes.h"
 #include "ur_msgs/msg/control_mode.hpp"
+#include "ur_msgs/msg/robot_mode.hpp"
 
 namespace ur_robot_driver
 {
@@ -65,7 +65,7 @@ struct RobotModeDataSnapshot
   bool is_protective_stopped{ false };
   bool is_program_running{ false };
   bool is_program_paused{ false };
-  int8_t robot_mode{ static_cast<int8_t>(urcl::RobotMode::UNKNOWN) };
+  int8_t robot_mode{ ur_msgs::msg::RobotMode::UNKNOWN };
   uint8_t control_mode{ ur_msgs::msg::ControlMode::UNKNOWN };
   double target_speed_fraction{ 0.0 };
   double speed_scaling{ 0.0 };
