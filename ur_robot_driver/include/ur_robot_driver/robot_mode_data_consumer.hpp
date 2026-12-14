@@ -43,6 +43,7 @@
 
 #include "realtime_tools/realtime_thread_safe_box.hpp"
 #include "ur_client_library/primary/primary_consumer.h"
+#include "ur_client_library/primary/robot_message/error_code_message.h"
 #include "ur_client_library/primary/robot_state/robot_mode_data.h"
 #include "ur_client_library/ur/datatypes.h"
 #include "ur_msgs/msg/control_mode.hpp"
@@ -143,6 +144,17 @@ public:
     data.target_speed_fraction_limit = pkg.target_speed_fraction_limit_;
     // All fields change together under one lock, so a reader never gets fields from two different packages.
     data_.set(data);
+    return true;
+  }
+
+  /*!
+   * \brief Ignore the error codes.
+   *
+   * The PrimaryClient has its own consumer, which logs each error code. Without this override, the default
+   * implementation logs each error code a second time.
+   */
+  bool consume(urcl::primary_interface::ErrorCodeMessage& /*pkg*/) override
+  {
     return true;
   }
 

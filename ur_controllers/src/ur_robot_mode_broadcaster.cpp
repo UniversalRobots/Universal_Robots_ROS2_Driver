@@ -41,21 +41,12 @@
 
 #include <ur_msgs/msg/control_mode.hpp>
 
-#include "hardware_interface/types/hardware_interface_return_values.hpp"
-#include "hardware_interface/types/hardware_interface_type_values.hpp"
-#include "rclcpp/clock.hpp"
 #include "rclcpp/qos.hpp"
 #include "rclcpp/time.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
-#include "rcpputils/split.hpp"
-#include "rcutils/logging_macros.h"
 
 namespace ur_controllers
 {
-URRobotModeBroadcaster::URRobotModeBroadcaster()
-{
-}
-
 controller_interface::CallbackReturn URRobotModeBroadcaster::on_init()
 {
   try {
