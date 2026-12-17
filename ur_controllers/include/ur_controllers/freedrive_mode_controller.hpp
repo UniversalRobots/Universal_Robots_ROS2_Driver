@@ -69,6 +69,8 @@ using namespace std::chrono_literals;  // NOLINT
 class FreedriveModeController : public controller_interface::ControllerInterface
 {
 public:
+  ~FreedriveModeController() override;
+
   controller_interface::InterfaceConfiguration command_interface_configuration() const override;
 
   controller_interface::InterfaceConfiguration state_interface_configuration() const override;
@@ -111,8 +113,8 @@ private:
   void timeout_callback();
 
   std::thread logging_thread_;
-  std::atomic<bool> logging_thread_running_;
-  std::atomic<bool> logging_requested_;
+  std::atomic<bool> logging_thread_running_{ false };
+  std::atomic<bool> logging_requested_{ false };
   std::condition_variable logging_condition_;
   std::mutex log_mutex_;
   void log_task();
