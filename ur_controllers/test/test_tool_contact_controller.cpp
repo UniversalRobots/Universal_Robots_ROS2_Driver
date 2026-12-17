@@ -57,6 +57,7 @@ public:
   static constexpr double TOOL_CONTACT_WAITING_END = 5.0;
   static constexpr double TOOL_CONTACT_SUCCESS_END = 6.0;
   static constexpr double TOOL_CONTACT_FAILURE_END = 7.0;
+  static constexpr double TOOL_CONTACT_ABORT = 8.0;
 
 protected:
   void SetUp() override
@@ -256,6 +257,44 @@ TEST_F(ToolContactControllerTest, AbortDoesNotFallThroughToStateMachine)
 
   EXPECT_EQ(run_update(), controller_interface::return_type::OK);
   EXPECT_DOUBLE_EQ(command_state(), TOOL_CONTACT_WAITING_END);
+}
+
+TEST_F(ToolContactControllerTest, HardwareAbortTakesPriorityAndAllowsNextEnable)
+{
+  request_abort_and_enable();
+  set_active(true);
+  set_command_state(TOOL_CONTACT_ABORT);
+  set_hw_state(TOOL_CONTACT_STANDBY);
+
+  EXPECT_EQ(run_update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command_state(), TOOL_CONTACT_STANDBY);
+  EXPECT_FALSE(is_active());
+  EXPECT_FALSE(abort_requested());
+  EXPECT_FALSE(enable_requested());
+
+  request_enable();
+  EXPECT_EQ(run_update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command_state(), TOOL_CONTACT_WAITING_BEGIN);
+}
+
+TEST_F(ToolContactControllerTest, HardwareAbortIsNotAcknowledgedWhenGoalReadFails)
+{
+  request_enable();
+  set_active(true);
+  set_command_state(TOOL_CONTACT_ABORT);
+  set_hw_state(TOOL_CONTACT_STANDBY);
+
+  with_goal_box_contended([&]() {
+    EXPECT_EQ(run_update(), controller_interface::return_type::OK);
+    EXPECT_DOUBLE_EQ(command_state(), TOOL_CONTACT_ABORT);
+    EXPECT_TRUE(enable_requested());
+    EXPECT_TRUE(is_active());
+  });
+
+  EXPECT_EQ(run_update(), controller_interface::return_type::OK);
+  EXPECT_DOUBLE_EQ(command_state(), TOOL_CONTACT_STANDBY);
+  EXPECT_FALSE(enable_requested());
+  EXPECT_FALSE(is_active());
 }
 
 // ---------------------------------------------------------------------------

@@ -134,6 +134,7 @@ private:
   static constexpr double TOOL_CONTACT_WAITING_END = 5.0;
   static constexpr double TOOL_CONTACT_SUCCESS_END = 6.0;
   static constexpr double TOOL_CONTACT_FAILURE_END = 7.0;
+  static constexpr double TOOL_CONTACT_ABORT = 8.0;
 
   // Grant unit tests access to private state for update()-path regression checks.
   friend class ::ToolContactControllerTest;
