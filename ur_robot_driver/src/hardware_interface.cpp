@@ -801,16 +801,21 @@ URPositionHardwareInterface::on_configure(const rclcpp_lifecycle::State& previou
       using ToolVoltageT = std::underlying_type<urcl::ToolVoltage>::type;
 
       // Tool voltage on connector T0, applied when the UR program starts. Only evaluated when
-      // use_tool_communication is true. std::stoi("12.5") returns 12, so the whole string has to
-      // be consumed and the value has to be exactly 0, 12 or 24.
-      const std::string& tool_voltage_parameter = info_.hardware_parameters["tool_voltage"];
-      std::size_t parsed_chars = 0;
-      const ToolVoltageT tool_voltage = std::stoi(tool_voltage_parameter, &parsed_chars);
-      if (parsed_chars != tool_voltage_parameter.size() ||
-          (tool_voltage != 0 && tool_voltage != 12 && tool_voltage != 24)) {
-        throw std::invalid_argument("tool_voltage must be exactly 0, 12 or 24, got '" + tool_voltage_parameter + "'");
+      // use_tool_communication is true. Empty means "do not set a startup voltage", so the control
+      // script leaves connector T0 unchanged. std::stoi("12.5") returns 12, so the whole string has
+      // to be consumed and the value has to be exactly 0, 12 or 24.
+      const auto tool_voltage_it = info_.hardware_parameters.find("tool_voltage");
+      const std::string tool_voltage_parameter =
+          tool_voltage_it == info_.hardware_parameters.end() ? "" : tool_voltage_it->second;
+      if (!tool_voltage_parameter.empty()) {
+        std::size_t parsed_chars = 0;
+        const ToolVoltageT tool_voltage = std::stoi(tool_voltage_parameter, &parsed_chars);
+        if (parsed_chars != tool_voltage_parameter.size() ||
+            (tool_voltage != 0 && tool_voltage != 12 && tool_voltage != 24)) {
+          throw std::invalid_argument("tool_voltage must be exactly 0, 12 or 24, got '" + tool_voltage_parameter + "'");
+        }
+        tool_comm_setup->setToolVoltage(static_cast<urcl::ToolVoltage>(tool_voltage));
       }
-      tool_comm_setup->setToolVoltage(static_cast<urcl::ToolVoltage>(tool_voltage));
 
       using ParityT = std::underlying_type<urcl::Parity>::type;
 
