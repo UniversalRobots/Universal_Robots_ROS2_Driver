@@ -614,13 +614,16 @@ def _wait_robot_booted_action():
         cmd=[
             PathJoinSubstitution(
                 [
-                    FindPackagePrefix("ur_robot_driver"),
+                    FindPackagePrefix("ur_client_library"),
                     "lib",
-                    "ur_robot_driver",
+                    "ur_client_library",
                     "wait_robot_booted.py",
                 ]
             ),
             _robot_ip(),
+            # launch_args.py's ReadyToTest timeout is sized for 180 s (URCL's default is 120 s)
+            "--timeout",
+            "180",
         ],
         name="wait_robot_booted",
         output="screen",
