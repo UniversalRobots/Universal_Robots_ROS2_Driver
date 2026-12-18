@@ -37,6 +37,7 @@ import time
 import sys
 
 import rclpy
+import rclpy.node
 from rclpy.action import ActionClient
 
 from builtin_interfaces.msg import Duration
