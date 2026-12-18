@@ -78,8 +78,8 @@ private:
   // Grant the test wrapper access to private state and action callbacks.
   friend class RobotStateHelperTestWrapper;
 
-  void robotModeCallback(ur_dashboard_msgs::msg::RobotMode::SharedPtr msg);
-  void safetyModeCallback(ur_dashboard_msgs::msg::SafetyMode::SharedPtr msg);
+  void robotModeCallback(ur_dashboard_msgs::msg::RobotMode::ConstSharedPtr msg);
+  void safetyModeCallback(ur_dashboard_msgs::msg::SafetyMode::ConstSharedPtr msg);
 
   bool recoverFromSafety();
   bool doTransition(const urcl::RobotMode target_mode);

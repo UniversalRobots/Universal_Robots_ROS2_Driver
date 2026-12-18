@@ -124,7 +124,7 @@ RobotStateHelper::~RobotStateHelper()
   }
 }
 
-void RobotStateHelper::robotModeCallback(ur_dashboard_msgs::msg::RobotMode::SharedPtr msg)
+void RobotStateHelper::robotModeCallback(ur_dashboard_msgs::msg::RobotMode::ConstSharedPtr msg)
 {
   if (robot_mode_ != static_cast<urcl::RobotMode>(msg->mode)) {
     robot_mode_ = urcl::RobotMode(msg->mode);
@@ -140,7 +140,7 @@ void RobotStateHelper::robotModeCallback(ur_dashboard_msgs::msg::RobotMode::Shar
   }
 }
 
-void RobotStateHelper::safetyModeCallback(ur_dashboard_msgs::msg::SafetyMode::SharedPtr msg)
+void RobotStateHelper::safetyModeCallback(ur_dashboard_msgs::msg::SafetyMode::ConstSharedPtr msg)
 {
   if (safety_mode_ != static_cast<urcl::SafetyMode>(msg->mode)) {
     safety_mode_ = urcl::SafetyMode(msg->mode);
