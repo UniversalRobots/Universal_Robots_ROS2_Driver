@@ -35,6 +35,10 @@ repositories:
     type: git
     url: https://github.com/ros-controls/realtime_tools.git
     version: master
+  sdformat_urdf:
+    type: git
+    url: https://github.com/ros/sdformat_urdf.git
+    version: rolling
 #  moveit2:
 #    type: git
 #    url: https://github.com/moveit/moveit2.git
