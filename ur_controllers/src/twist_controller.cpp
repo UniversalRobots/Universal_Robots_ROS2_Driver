@@ -41,29 +41,31 @@ controller_interface::CallbackReturn TwistController::on_init()
 controller_interface::CallbackReturn TwistController::on_configure(const rclcpp_lifecycle::State& /* previous_state */)
 {
   twist_command_subscriber_ = get_node()->create_subscription<TwistStamped>(
-      "~/twist", rclcpp::SystemDefaultsQoS(), [this](const std::shared_ptr<TwistStamped> msg) -> void {
+      "~/twist", rclcpp::SystemDefaultsQoS(), [this](const TwistStamped::ConstSharedPtr msg) -> void {
         if (!subscriber_is_active_) {
           RCLCPP_WARN(get_node()->get_logger(), "Can't accept new commands. subscriber is inactive");
           return;
         }
-        if ((msg->header.stamp.sec == 0) && (msg->header.stamp.nanosec == 0)) {
+        // The message is shared with other subscribers, so modify a copy
+        TwistStamped twist = *msg;
+        if ((twist.header.stamp.sec == 0) && (twist.header.stamp.nanosec == 0)) {
           RCLCPP_WARN_ONCE(get_node()->get_logger(), "Received TwistStamped with zero timestamp, setting it to current "
                                                      "time, this message will only be shown once");
-          msg->header.stamp = get_node()->now();
+          twist.header.stamp = get_node()->now();
         }
 
-        if (msg->header.frame_id != controller_params_.tf_prefix + "base") {
+        if (twist.header.frame_id != controller_params_.tf_prefix + "base") {
           // TODO(urfeex): Support transforming the twist?
           RCLCPP_WARN(get_node()->get_logger(),
                       "Received TwistStamped with frame_id '%s'. Currently, it is only supported to command twists in "
                       "'%s'. The command will be ignored.",
-                      msg->header.frame_id.c_str(), (controller_params_.tf_prefix + "base").c_str());
+                      twist.header.frame_id.c_str(), (controller_params_.tf_prefix + "base").c_str());
           return;
         }
 
         // TODO(urfeex): Check timestamp. Do not accept old commands.
 
-        received_twist_msg_.set(*msg);
+        received_twist_msg_.set(twist);
       });
 
   return controller_interface::CallbackReturn::SUCCESS;
