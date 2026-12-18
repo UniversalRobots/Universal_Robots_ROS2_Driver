@@ -41,6 +41,7 @@ from controller_manager_msgs.srv import (
     ListHardwareComponents,
 )
 from launch import LaunchDescription
+from launch.action import Action
 from launch.actions import (
     DeclareLaunchArgument,
     ExecuteProcess,
@@ -630,26 +631,43 @@ def _wait_robot_booted_action():
     )
 
 
-def _register_driver_on_ready(wait_robot_booted, *on_ready):
-    """Run ``on_ready`` (e.g. the driver) only when the readiness check exits with code 0.
+class _StartWhenBooted(Action):
+    """
+    Run the given actions only when the readiness check exits with code 0.
 
     ``wait_robot_booted.py`` returns nonzero on timeout. ``OnProcessExit`` runs
     for every exit code, so a failed check must not start the driver.
+
+    launch_testing only discovers ``ReadyToTest`` actions that are part of the
+    description, so this action advertises them without executing them.
     """
 
-    def _on_exit(event, _context):
-        if event.returncode != 0:
+    def __init__(self, *actions):
+        super().__init__()
+        self.__actions = list(actions)
+
+    def get_sub_entities(self):
+        return [action for action in self.__actions if isinstance(action, ReadyToTest)]
+
+    def execute(self, context):
+        returncode = context.locals.event.returncode
+        if returncode != 0:
             return [
                 Shutdown(
                     reason=(
                         "wait_robot_booted failed with exit code "
-                        f"{event.returncode}; not starting the driver"
+                        f"{returncode}; not starting the driver"
                     )
                 )
             ]
-        return list(on_ready)
+        return self.__actions
 
-    return RegisterEventHandler(OnProcessExit(target_action=wait_robot_booted, on_exit=_on_exit))
+
+def _register_driver_on_ready(wait_robot_booted, *on_ready):
+    """Run ``on_ready`` (e.g. the driver and ``ReadyToTest``) once the robot has booted."""
+    return RegisterEventHandler(
+        OnProcessExit(target_action=wait_robot_booted, on_exit=_StartWhenBooted(*on_ready))
+    )
 
 
 def _ursim_action(
