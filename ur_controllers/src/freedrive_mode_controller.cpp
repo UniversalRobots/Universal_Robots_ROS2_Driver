@@ -117,7 +117,6 @@ ur_controllers::FreedriveModeController::on_activate(const rclcpp_lifecycle::Sta
   async_state_ = std::numeric_limits<double>::quiet_NaN();
 
   first_log_ = false;
-  logging_thread_running_ = true;
   logging_requested_ = false;
 
   {
@@ -166,8 +165,6 @@ ur_controllers::FreedriveModeController::on_activate(const rclcpp_lifecycle::Sta
 controller_interface::CallbackReturn
 ur_controllers::FreedriveModeController::on_cleanup(const rclcpp_lifecycle::State& /*previous_state*/)
 {
-  abort_command_interface_->get().set_value(1.0);
-
   stop_logging_thread();
 
   return CallbackReturn::SUCCESS;
@@ -176,6 +173,14 @@ ur_controllers::FreedriveModeController::on_cleanup(const rclcpp_lifecycle::Stat
 controller_interface::CallbackReturn
 ur_controllers::FreedriveModeController::on_deactivate(const rclcpp_lifecycle::State&)
 {
+  // Abort here: the controller manager releases the command interfaces right after on_deactivate().
+  if (abort_command_interface_) {
+    abort_command_interface_->get().set_value(1.0);
+  }
+  async_success_command_interface_.reset();
+  enable_command_interface_.reset();
+  abort_command_interface_.reset();
+
   freedrive_active_ = false;
 
   freedrive_sub_timer_.reset();
@@ -277,6 +282,12 @@ void FreedriveModeController::timeout_callback()
   timer_started_ = false;
 }
 
+FreedriveModeController::~FreedriveModeController()
+{
+  // The controller manager shuts controllers down without on_cleanup(), so the thread can still run.
+  stop_logging_thread();
+}
+
 void FreedriveModeController::start_logging_thread()
 {
   if (!logging_thread_running_) {
@@ -287,7 +298,13 @@ void FreedriveModeController::start_logging_thread()
 
 void FreedriveModeController::stop_logging_thread()
 {
-  logging_thread_running_ = false;
+  {
+    // Change the flag under the mutex, so log_task() cannot miss the notification between its
+    // check of the condition and its wait.
+    std::lock_guard<std::mutex> lock(log_mutex_);
+    logging_thread_running_ = false;
+  }
+  logging_condition_.notify_all();
   if (logging_thread_.joinable()) {
     logging_thread_.join();
   }
