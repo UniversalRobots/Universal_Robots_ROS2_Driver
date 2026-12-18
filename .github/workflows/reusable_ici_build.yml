@@ -47,7 +47,7 @@ on:
 jobs:
   build:
     name: build ${{ inputs.ros_distro }} ${{ inputs.ros_repo }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       workspace_cache_key: ${{ steps.workspace_cache_key.outputs.key }}
       ci_image: ${{ steps.ci_image.outputs.image }}

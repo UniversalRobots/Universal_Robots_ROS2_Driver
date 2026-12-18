@@ -627,8 +627,8 @@ def _wait_robot_booted_action():
     )
 
 
-def _register_driver_on_ready(wait_robot_booted, robot_driver):
-    """Start the driver only when the readiness check exits with code 0.
+def _register_driver_on_ready(wait_robot_booted, *on_ready):
+    """Run ``on_ready`` (e.g. the driver) only when the readiness check exits with code 0.
 
     ``wait_robot_booted.py`` returns nonzero on timeout. ``OnProcessExit`` runs
     for every exit code, so a failed check must not start the driver.
@@ -644,7 +644,7 @@ def _register_driver_on_ready(wait_robot_booted, robot_driver):
                     )
                 )
             ]
-        return [robot_driver]
+        return list(on_ready)
 
     return RegisterEventHandler(OnProcessExit(target_action=wait_robot_booted, on_exit=_on_exit))
 
@@ -829,7 +829,8 @@ def generate_driver_test_description_for_model(
         launch_arguments=launch_arguments.items(),
     )
     wait_robot_booted = _wait_robot_booted_action()
-    driver_starter = _register_driver_on_ready(wait_robot_booted, robot_driver)
+    # ReadyToTest only once URSim has booted, so its startup doesn't count against the test timeouts
+    driver_starter = _register_driver_on_ready(wait_robot_booted, ReadyToTest(), robot_driver)
 
     # Per-model container name so leftover containers from a previous
     # parametrization are never confused with the current one.
@@ -838,7 +839,6 @@ def generate_driver_test_description_for_model(
     return LaunchDescription(
         _declare_launch_arguments()
         + [
-            ReadyToTest(),
             wait_robot_booted,
             _ursim_action(
                 ursim_version=ursim_version,

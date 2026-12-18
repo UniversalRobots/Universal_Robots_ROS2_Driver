@@ -33,19 +33,46 @@
 #include "rclcpp/utilities.hpp"
 #include "ros2_control_test_assets/descriptions.hpp"
 
-TEST(TestLoadFreedriveModeController, load_controller)
+class TestLoadFreedriveModeController : public ::testing::Test
 {
-  std::shared_ptr<rclcpp::Executor> executor = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
+protected:
+  void SetUp() override
+  {
+    executor_ = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
+    cm_ = std::make_unique<controller_manager::ControllerManager>(
+        executor_, ros2_control_test_assets::minimal_robot_urdf, true, "test_controller_manager");
 
-  controller_manager::ControllerManager cm{ executor, ros2_control_test_assets::minimal_robot_urdf, true,
-                                            "test_controller_manager" };
+    const std::string test_file_path = std::string{ TEST_FILES_DIRECTORY } + "/freedrive_mode_controller_params.yaml";
+    cm_->set_parameter({ CONTROLLER_NAME + ".params_file", test_file_path });
+    cm_->set_parameter({ CONTROLLER_NAME + ".type", "ur_controllers/FreedriveModeController" });
+  }
 
-  const std::string test_file_path = std::string{ TEST_FILES_DIRECTORY } + "/freedrive_mode_controller_params.yaml";
-  cm.set_parameter({ "test_freedrive_mode_controller.params_file", test_file_path });
+  const std::string CONTROLLER_NAME = "test_freedrive_mode_controller";
+  std::shared_ptr<rclcpp::Executor> executor_;
+  std::unique_ptr<controller_manager::ControllerManager> cm_;
+};
 
-  cm.set_parameter({ "test_freedrive_mode_controller.type", "ur_controllers/FreedriveModeController" });
+TEST_F(TestLoadFreedriveModeController, load_controller)
+{
+  ASSERT_NE(cm_->load_controller(CONTROLLER_NAME), nullptr);
+}
 
-  ASSERT_NE(cm.load_controller("test_freedrive_mode_controller"), nullptr);
+// Unloading an inactive controller runs on_cleanup(), which must stop the logging thread
+// started in on_configure() instead of blocking forever.
+TEST_F(TestLoadFreedriveModeController, configured_controller_can_be_unloaded)
+{
+  ASSERT_NE(cm_->load_controller(CONTROLLER_NAME), nullptr);
+  ASSERT_EQ(cm_->configure_controller(CONTROLLER_NAME), controller_interface::return_type::OK);
+  EXPECT_EQ(cm_->unload_controller(CONTROLLER_NAME), controller_interface::return_type::OK);
+}
+
+// The controller manager destroys controllers without on_cleanup(). A still joinable logging
+// thread would call std::terminate().
+TEST_F(TestLoadFreedriveModeController, configured_controller_can_be_destroyed)
+{
+  ASSERT_NE(cm_->load_controller(CONTROLLER_NAME), nullptr);
+  ASSERT_EQ(cm_->configure_controller(CONTROLLER_NAME), controller_interface::return_type::OK);
+  cm_.reset();
 }
 
 int main(int argc, char* argv[])
