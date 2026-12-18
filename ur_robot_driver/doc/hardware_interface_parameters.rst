@@ -7,6 +7,22 @@ UR Hardware interface parameters
 
 Note that parameters are passed through the ros2_control xacro definition.
 
+ft_sensor_source (default: "internal")
+--------------------------------------
+
+Selects how the wrench from the RTDE field ``actual_TCP_force`` is transformed on e-Series robots
+before it is exported on the force torque sensor interface. The exported wrench is always given at
+the TCP, in TCP orientation.
+
+* ``internal`` (default): the wrench comes from the built in wrist sensor. The robot reports it at
+  the flange, in base orientation, so the driver moves it to the TCP and rotates it.
+* ``external``: the wrench comes from a sensor set up with ``ft_rtde_input_enable()``, e.g. through a
+  URCap. The robot reports it at the TCP already, in base orientation, so the driver only rotates
+  it.
+
+This parameter has no effect on CB3 robots. The ``ft_sensor_source`` launch argument of
+``ur_control.launch.py`` / ``ur_rsp.launch.py`` sets it as well.
+
 headless_mode
 -------------
 

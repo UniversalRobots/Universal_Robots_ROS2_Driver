@@ -88,6 +88,15 @@ enum class PausingState
   RAMPUP
 };
 
+/*!
+ * \brief Source of the wrench the robot reports in the RTDE field actual_TCP_force on e-Series robots.
+ */
+enum class FtSensorSource
+{
+  INTERNAL,  ///< Built in wrist sensor. The wrench is given at the flange, in base orientation.
+  EXTERNAL   ///< Sensor set up with ft_rtde_input_enable(). The wrench is given at the TCP, in base orientation.
+};
+
 enum StoppingInterface
 {
   NONE,
@@ -232,6 +241,30 @@ protected:
   void updateNonDoubleValues();
   void extractToolPose();
   void transformForceTorque();
+
+  /*!
+   * \brief Expresses a wrench from the RTDE field actual_TCP_force at the TCP, in TCP orientation.
+   *
+   * \param ft_measurement Wrench as reported by the robot (force, then torque)
+   * \param tcp_offset TCP offset relative to the flange as axis angle pose
+   * \param tcp_pose TCP pose relative to the base as axis angle pose
+   * \param e_series True for e-Series and newer, false for CB3
+   * \param source Sensor the wrench comes from. Only used on e-Series and newer.
+   *
+   * \returns The wrench at the TCP, in TCP orientation
+   */
+  static urcl::vector6d_t transformForceTorque(const urcl::vector6d_t& ft_measurement,
+                                               const urcl::vector6d_t& tcp_offset, const urcl::vector6d_t& tcp_pose,
+                                               bool e_series, FtSensorSource source);
+
+  /*!
+   * \brief Parses the ft_sensor_source hardware parameter.
+   *
+   * \param value Parameter value. An empty string selects the internal sensor.
+   *
+   * \returns The sensor source, or std::nullopt if the value is not valid
+   */
+  static std::optional<FtSensorSource> parseFtSensorSource(const std::string& value);
   void start_force_mode();
   void stop_force_mode();
   void check_passthrough_trajectory_controller();
@@ -488,6 +521,8 @@ protected:
   std::function<bool()> get_data_package;
 
   bool use_currents_as_efforts_ = false;
+
+  FtSensorSource ft_sensor_source_ = FtSensorSource::INTERNAL;
 
   urcl::ControlBoxType control_box_type_ = urcl::ControlBoxType::UNKNOWN;
 };
