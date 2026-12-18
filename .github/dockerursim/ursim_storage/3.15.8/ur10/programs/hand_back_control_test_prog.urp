@@ -1,0 +1,56 @@
+<URProgram name="hand_back_control_test_prog" installation="default" installationRelativePath="default" directory="/ursim/programs" createdIn="3.15.8.106339" lastSavedIn="3.15.8.106339" robotSerialNumber="2018309999" crcValue="2295235740">
+  <kinematics status="NOT_INITIALIZED" validChecksum="false">
+    <deltaTheta value="0.0, 0.0, 0.0, 0.0, 0.0, 0.0"/>
+    <a value="0.0, -0.425, -0.39225, 0.0, 0.0, 0.0"/>
+    <d value="0.089159, 0.0, 0.0, 0.10915, 0.09465, 0.0823"/>
+    <alpha value="1.570796327, 0.0, 0.0, 1.570796327, -1.570796327, 0.0"/>
+    <jointChecksum value="-1, -1, -1, -1, -1, -1"/>
+  </kinematics>
+  <children>
+    <MainProgram runOnlyOnce="true" InitVariablesNode="false">
+      <children>
+        <Contributed strategyClass="com.fzi.externalcontrol.ExternalControlNode" strategyProgramNodeType="External Control" strategyURCapDeveloper="FZI Research Center for Information Technology" strategyURCapName="External Control">
+          <dataModel/>
+        </Contributed>
+        <Script type="Line">
+          <expression>
+            <ExpressionChar character="s"/>
+            <ExpressionChar character="o"/>
+            <ExpressionChar character="c"/>
+            <ExpressionChar character="k"/>
+            <ExpressionChar character="e"/>
+            <ExpressionChar character="t"/>
+            <ExpressionChar character="_"/>
+            <ExpressionChar character="o"/>
+            <ExpressionChar character="p"/>
+            <ExpressionChar character="e"/>
+            <ExpressionChar character="n"/>
+            <ExpressionChar character="("/>
+            <ExpressionChar character="&quot;"/>
+            <ExpressionChar character="1"/>
+            <ExpressionChar character="9"/>
+            <ExpressionChar character="2"/>
+            <ExpressionChar character="."/>
+            <ExpressionChar character="1"/>
+            <ExpressionChar character="6"/>
+            <ExpressionChar character="8"/>
+            <ExpressionChar character="."/>
+            <ExpressionChar character="5"/>
+            <ExpressionChar character="6"/>
+            <ExpressionChar character="."/>
+            <ExpressionChar character="1"/>
+            <ExpressionChar character="&quot;"/>
+            <ExpressionChar character=","/>
+            <ExpressionChar character=" "/>
+            <ExpressionChar character="2"/>
+            <ExpressionChar character="0"/>
+            <ExpressionChar character="9"/>
+            <ExpressionChar character="5"/>
+            <ExpressionChar character="7"/>
+            <ExpressionChar character=")"/>
+          </expression>
+        </Script>
+      </children>
+    </MainProgram>
+  </children>
+</URProgram>

@@ -244,7 +244,7 @@ controller_interface::return_type ur_controllers::FreedriveModeController::updat
   return controller_interface::return_type::OK;
 }
 
-void FreedriveModeController::freedrive_cmd_callback(const std_msgs::msg::Bool::SharedPtr msg)
+void FreedriveModeController::freedrive_cmd_callback(const std_msgs::msg::Bool::ConstSharedPtr msg)
 {
   // Process the freedrive_mode command.
   if (get_node()->get_current_state().id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE) {
