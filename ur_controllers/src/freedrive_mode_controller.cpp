@@ -165,11 +165,6 @@ ur_controllers::FreedriveModeController::on_activate(const rclcpp_lifecycle::Sta
 controller_interface::CallbackReturn
 ur_controllers::FreedriveModeController::on_cleanup(const rclcpp_lifecycle::State& /*previous_state*/)
 {
-<<<<<<< HEAD
-  abort_command_interface_->get().set_value(1.0);
-
-=======
->>>>>>> a7557f6 (Fix hang and crash when the freedrive mode controller is cleaned up or destroyed (#2123))
   stop_logging_thread();
 
   return CallbackReturn::SUCCESS;
@@ -179,8 +174,8 @@ controller_interface::CallbackReturn
 ur_controllers::FreedriveModeController::on_deactivate(const rclcpp_lifecycle::State&)
 {
   // Abort here: the controller manager releases the command interfaces right after on_deactivate().
-  if (abort_command_interface_ && !abort_command_interface_->get().set_value(1.0)) {
-    RCLCPP_ERROR(get_node()->get_logger(), "Could not write to abort command interface.");
+  if (abort_command_interface_) {
+    abort_command_interface_->get().set_value(1.0);
   }
   async_success_command_interface_.reset();
   enable_command_interface_.reset();

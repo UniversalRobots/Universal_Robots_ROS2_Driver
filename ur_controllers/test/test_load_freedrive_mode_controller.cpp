@@ -40,18 +40,13 @@ protected:
   {
     executor_ = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
     cm_ = std::make_unique<controller_manager::ControllerManager>(
-        executor_, ros2_control_test_assets::minimal_robot_urdf, true, "test_controller_manager");
+        std::make_unique<hardware_interface::ResourceManager>(ros2_control_test_assets::minimal_robot_urdf), executor_,
+        "test_controller_manager");
 
-<<<<<<< HEAD
-  controller_manager::ControllerManager cm(
-      std::make_unique<hardware_interface::ResourceManager>(ros2_control_test_assets::minimal_robot_urdf), executor,
-      "test_controller_manager");
-=======
     const std::string test_file_path = std::string{ TEST_FILES_DIRECTORY } + "/freedrive_mode_controller_params.yaml";
     cm_->set_parameter({ CONTROLLER_NAME + ".params_file", test_file_path });
     cm_->set_parameter({ CONTROLLER_NAME + ".type", "ur_controllers/FreedriveModeController" });
   }
->>>>>>> a7557f6 (Fix hang and crash when the freedrive mode controller is cleaned up or destroyed (#2123))
 
   const std::string CONTROLLER_NAME = "test_freedrive_mode_controller";
   std::shared_ptr<rclcpp::Executor> executor_;
