@@ -638,8 +638,6 @@ class ControllerSwitchTest(unittest.TestCase):
             ).ok
         )
 
-        self._controller_manager_interface.list_controllers()
-
         # MoPrim controller and force_mode should be possible to combine
         self.assertTrue(
             self._controller_manager_interface.switch_controller(
