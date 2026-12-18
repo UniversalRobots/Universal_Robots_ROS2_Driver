@@ -76,6 +76,7 @@ def generate_launch_description():
     script_sender_port = LaunchConfiguration("script_sender_port")
     trajectory_port = LaunchConfiguration("trajectory_port")
     use_currents_as_efforts = LaunchConfiguration("use_currents_as_efforts")
+    ft_sensor_source = LaunchConfiguration("ft_sensor_source")
     blocking_read = LaunchConfiguration("blocking_read")
 
     script_filename = PathJoinSubstitution(
@@ -199,6 +200,9 @@ def generate_launch_description():
             " ",
             "use_currents_as_efforts:=",
             use_currents_as_efforts,
+            " ",
+            "ft_sensor_source:=",
+            ft_sensor_source,
             " ",
             "blocking_read:=",
             blocking_read,
@@ -485,6 +489,14 @@ def generate_launch_description():
             "use_currents_as_efforts",
             default_value="false",
             description="Report motor currents as efforts. When set to false, the torques as reported from the robot are used. Note that this requires software 5.23.0 / 10.11.0.",
+        )
+    )
+    declared_arguments.append(
+        DeclareLaunchArgument(
+            "ft_sensor_source",
+            default_value="internal",
+            description="Sensor that provides the wrench on e-Series robots. 'internal' is the built in wrist sensor. 'external' is a sensor set up with ft_rtde_input_enable(), e.g. through a URCap.",
+            choices=["internal", "external"],
         )
     )
     declared_arguments.append(

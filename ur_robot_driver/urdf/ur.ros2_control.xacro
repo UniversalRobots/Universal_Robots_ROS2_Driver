@@ -30,6 +30,7 @@
     rw_rate:=0
     verify_robot_model:=true
     use_currents_as_efforts:=false
+    ft_sensor_source:=internal
     ">
     <!-- tool_voltage_t2 uses single quotes because this params attribute is double-quoted. An empty value means do not set a startup voltage. -->
     <!-- rw_rate of 0 uses the rate of the controller_manager -->
@@ -84,6 +85,7 @@
           <param name="robot_receive_timeout">${robot_receive_timeout}</param>
           <param name="verify_robot_model">${verify_robot_model}</param>
           <param name="use_currents_as_efforts">${use_currents_as_efforts}</param>
+          <param name="ft_sensor_source">${ft_sensor_source}</param>
         </xacro:unless>
       </hardware>
 

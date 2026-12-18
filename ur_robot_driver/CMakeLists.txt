@@ -303,6 +303,17 @@ if(BUILD_TESTING)
     ${motion_primitives_controllers_INCLUDE_DIRS}
   )
 
+  ament_add_gmock(test_ft_sensor_source
+    test/test_ft_sensor_source.cpp
+  )
+  target_link_libraries(test_ft_sensor_source
+    ur_robot_driver_plugin
+  )
+  target_include_directories(test_ft_sensor_source PRIVATE
+    include
+    ${motion_primitives_controllers_INCLUDE_DIRS}
+  )
+
   ament_add_gmock(test_tool_voltage_t2_startup
     test/test_tool_voltage_t2_startup.cpp
   )
