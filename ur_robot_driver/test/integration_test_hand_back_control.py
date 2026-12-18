@@ -52,8 +52,6 @@ from test_common import (  # noqa: E402
     IoStatusInterface,
 )
 
-URSIM_CONTAINER = "ursim"
-
 
 @pytest.mark.launch_test
 def generate_test_description():
