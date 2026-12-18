@@ -98,7 +98,7 @@ private:
 
   rclcpp::TimerBase::SharedPtr freedrive_sub_timer_;  ///< Timer to check for timeout on input
   mutable std::chrono::seconds timeout_interval_;
-  void freedrive_cmd_callback(const std_msgs::msg::Bool::SharedPtr msg);
+  void freedrive_cmd_callback(const std_msgs::msg::Bool::ConstSharedPtr msg);
 
   std::shared_ptr<freedrive_mode_controller::ParamListener> freedrive_param_listener_;
   freedrive_mode_controller::Params freedrive_params_;

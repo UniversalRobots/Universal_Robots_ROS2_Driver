@@ -89,7 +89,7 @@ public:
 
 private:
   // Use non-blocking interface
-  bool script_callback(const std_msgs::msg::String::SharedPtr msg)
+  bool script_callback(const std_msgs::msg::String::ConstSharedPtr msg)
   {
     if (primary_client_ == nullptr) {
       RCLCPP_ERROR(get_logger(), "Primary client not initialized yet");
