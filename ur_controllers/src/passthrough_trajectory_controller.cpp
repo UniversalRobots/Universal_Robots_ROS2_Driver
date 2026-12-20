@@ -149,7 +149,8 @@ controller_interface::CallbackReturn
 PassthroughTrajectoryController::on_configure(const rclcpp_lifecycle::State& previous_state)
 {
   start_action_server();
-  trajectory_active_ = false;
+  RealtimeGoalHandlePtr no_goal = nullptr;
+  set_rt_goal_from_non_rt(no_goal);
 
   joint_state_interface_names_.clear();
 
@@ -303,24 +304,20 @@ controller_interface::CallbackReturn PassthroughTrajectoryController::on_deactiv
     RCLCPP_ERROR(get_node()->get_logger(), "Could not write to abort command interface.");
     return controller_interface::CallbackReturn::ERROR;
   }
-  if (trajectory_active_) {
-    RealtimeGoalHandlePtr active_goal = nullptr;
-    bool success = rt_active_goal_.try_get([&active_goal](const RealtimeGoalHandlePtr& goal) { active_goal = goal; });
-    if (!success) {
-      RCLCPP_ERROR(get_node()->get_logger(), "Could not read active goal from realtime buffer, deactivation of "
-                                             "controller failed.");
-      return controller_interface::CallbackReturn::ERROR;
-    }
+  RealtimeGoalHandlePtr active_goal = nullptr;
+  if (!rt_active_goal_.try_set([&active_goal](RealtimeGoalHandlePtr& goal) { active_goal.swap(goal); })) {
+    RCLCPP_ERROR(get_node()->get_logger(), "Could not take active goal from realtime buffer, deactivation of "
+                                           "controller failed.");
+    return controller_interface::CallbackReturn::ERROR;
+  }
+  if (active_goal) {
     std::shared_ptr<control_msgs::action::FollowJointTrajectory::Result> result =
         std::make_shared<control_msgs::action::FollowJointTrajectory::Result>();
     result->set__error_string("Aborting current goal, since the controller is being deactivated.");
     active_goal->setAborted(result);
-    success = rt_active_goal_.try_set([](RealtimeGoalHandlePtr& goal) { goal = RealtimeGoalHandlePtr(); });
-    if (!success) {
-      RCLCPP_ERROR(get_node()->get_logger(), "Failed to set active goal, deactivation of controller failed.");
-      return controller_interface::CallbackReturn::ERROR;
+    if (!transfer_command_interface_->get().set_value(TRANSFER_STATE_IDLE)) {
+      RCLCPP_ERROR(get_node()->get_logger(), "Could not write to transfer command interface.");
     }
-    end_goal();
   }
   return CallbackReturn::SUCCESS;
 }
@@ -336,30 +333,48 @@ controller_interface::return_type PassthroughTrajectoryController::update(const 
     return controller_interface::return_type::OK;
   }
 
-  const auto current_transfer_state = transfer_command_interface_->get().get_optional().value_or(TRANSFER_STATE_IDLE);
+  const auto current_transfer_state = transfer_command_interface_->get().get_optional();
+  const auto hardware_abort = abort_command_interface_->get().get_optional();
+  if (!current_transfer_state.has_value() || !hardware_abort.has_value()) {
+    RCLCPP_ERROR(get_node()->get_logger(), "Could not read transfer state or abort flag, skipping cycle.");
+    return controller_interface::return_type::OK;
+  }
 
   bool write_success = true;
-  if (active_goal && trajectory_active_) {
+  // A trajectory that was canceled or aborted occupies the hardware until that has confirmed the stop with
+  // TRANSFER_STATE_DONE. A new goal is started after that.
+  if (active_goal && (active_goal == started_goal_ || current_transfer_state == TRANSFER_STATE_IDLE)) {
     if (current_transfer_state != TRANSFER_STATE_IDLE) {
       // Check if the trajectory has been aborted from the hardware interface. E.g. the robot was stopped on the teach
       // pendant.
-      if (abort_command_interface_->get().get_optional().has_value() &&
-          abort_command_interface_->get().get_optional().value() == 1.0 && current_index_ > 0) {
+      if (hardware_abort == 1.0) {
         RCLCPP_INFO(get_node()->get_logger(), "Trajectory aborted by hardware, aborting action.");
         std::shared_ptr<control_msgs::action::FollowJointTrajectory::Result> result =
             std::make_shared<control_msgs::action::FollowJointTrajectory::Result>();
+        result->error_code = control_msgs::action::FollowJointTrajectory::Result::GOAL_TOLERANCE_VIOLATED;
+        result->error_string = "The robot refused or stopped the trajectory.";
         active_goal->setAborted(result);
-        end_goal();
+        release_goal(active_goal);
         return controller_interface::return_type::OK;
       }
     }
 
     active_joint_traj_ = active_goal->gh_->get_goal()->trajectory;
 
-    if (current_index_ == 0 && current_transfer_state == TRANSFER_STATE_IDLE) {
+    if (active_goal != started_goal_) {
+      // This one copy is used for the whole goal, since the next goal overwrites the mapping.
+      const auto joint_mapping = joint_trajectory_mapping_.try_get();
+      if (!joint_mapping) {
+        RCLCPP_ERROR(get_node()->get_logger(), "Could not read joint trajectory mapping, skipping cycle.");
+        return controller_interface::return_type::OK;
+      }
+      joint_mapping_ = *joint_mapping;
+      started_goal_ = active_goal;
+      current_index_ = 0;
       active_trajectory_elapsed_time_ = rclcpp::Duration(0, 0);
       max_trajectory_time_ =
           rclcpp::Duration::from_seconds(duration_to_double(active_joint_traj_.points.back().time_from_start));
+      write_success &= abort_command_interface_->get().set_value(0.0);
       write_success &= transfer_command_interface_->get().set_value(TRANSFER_STATE_NEW_TRAJECTORY);
       write_success &=
           trajectory_size_command_interface_->get().set_value(static_cast<double>(active_joint_traj_.points.size()));
@@ -368,12 +383,6 @@ controller_interface::return_type PassthroughTrajectoryController::update(const 
     auto active_goal_time_tol = goal_time_tolerance_.try_get();
     if (!active_goal_time_tol) {
       RCLCPP_ERROR(get_node()->get_logger(), "Could not read goal time tolerance, skipping cycle.");
-      return controller_interface::return_type::OK;
-    }
-
-    auto joint_mapping = joint_trajectory_mapping_.try_get();
-    if (!joint_mapping) {
-      RCLCPP_ERROR(get_node()->get_logger(), "Could not read joint trajectory mapping, skipping cycle.");
       return controller_interface::return_type::OK;
     }
 
@@ -395,15 +404,15 @@ controller_interface::return_type PassthroughTrajectoryController::update(const 
         // them by the index.
         for (size_t i = 0; i < number_of_joints_; i++) {
           write_success &= command_interfaces_[i * 3].set_value(
-              active_joint_traj_.points[current_index_].positions[joint_mapping->at(joint_names_internal->at(i))]);
+              active_joint_traj_.points[current_index_].positions[joint_mapping_.at(joint_names_internal->at(i))]);
           // Optionally, also write velocities and accelerations for each joint.
           if (active_joint_traj_.points[current_index_].velocities.size() > 0) {
             write_success &= command_interfaces_[i * 3 + 1].set_value(
-                active_joint_traj_.points[current_index_].velocities[joint_mapping->at(joint_names_internal->at(i))]);
+                active_joint_traj_.points[current_index_].velocities[joint_mapping_.at(joint_names_internal->at(i))]);
             if (active_joint_traj_.points[current_index_].accelerations.size() > 0) {
               write_success &= command_interfaces_[i * 3 + 2].set_value(
                   active_joint_traj_.points[current_index_]
-                      .accelerations[joint_mapping->at(joint_names_internal->at(i))]);
+                      .accelerations[joint_mapping_.at(joint_names_internal->at(i))]);
             } else {
               write_success &= command_interfaces_[i * 3 + 2].set_value(NO_VAL);
             }
@@ -430,7 +439,7 @@ controller_interface::return_type PassthroughTrajectoryController::update(const 
         result->error_code = control_msgs::action::FollowJointTrajectory::Result::GOAL_TOLERANCE_VIOLATED;
         result->error_string = "Robot not within tolerances at end of trajectory.";
         active_goal->setAborted(result);
-        end_goal();
+        release_goal(active_goal);
         RCLCPP_ERROR(get_node()->get_logger(), "Trajectory failed, goal tolerances not met.");
       } else if (active_goal_time_tol->nanoseconds() > 0 &&
                  active_trajectory_elapsed_time_ > (max_trajectory_time_ + *active_goal_time_tol)) {
@@ -441,14 +450,14 @@ controller_interface::return_type PassthroughTrajectoryController::update(const 
             std::to_string((active_trajectory_elapsed_time_ - max_trajectory_time_ - *active_goal_time_tol).seconds()) +
             " seconds.";
         active_goal->setAborted(result);
-        end_goal();
+        release_goal(active_goal);
       } else {
         result->error_code = control_msgs::action::FollowJointTrajectory::Result::SUCCESSFUL;
         result->error_string = "Trajectory executed successfully in " +
                                std::to_string(active_trajectory_elapsed_time_.seconds()) +
                                " (scaled) seconds! The real time needed for execution could be longer.";
         active_goal->setSucceeded(result);
-        end_goal();
+        release_goal(active_goal);
         RCLCPP_INFO(get_node()->get_logger(), "%s", result->error_string.c_str());
       }
     } else if (current_transfer_state == TRANSFER_STATE_IN_MOTION) {
@@ -466,13 +475,13 @@ controller_interface::return_type PassthroughTrajectoryController::update(const 
       // RCLCPP_INFO(get_node()->get_logger(), "Elapsed trajectory time: %f. Scaling factor: %f, period: %f",
       // active_trajectory_elapsed_time_.seconds(), scaling_factor_, period.seconds());
 
-      if (active_trajectory_elapsed_time_ > (max_trajectory_time_ + *active_goal_time_tol) && trajectory_active_) {
+      if (active_trajectory_elapsed_time_ > (max_trajectory_time_ + *active_goal_time_tol)) {
         RCLCPP_WARN_THROTTLE(get_node()->get_logger(), *clock_, 1000,
                              "Trajectory should be finished by now. You may want to cancel this goal, if it is not.");
       }
     }
   } else if (current_transfer_state != TRANSFER_STATE_IDLE && current_transfer_state != TRANSFER_STATE_DONE) {
-    // No goal is active, but we are not in IDLE, either. We have been canceled.
+    // No started goal is active, but we are not in IDLE, either. We have been canceled or aborted.
     write_success &= abort_command_interface_->get().set_value(1.0);
 
   } else if (current_transfer_state == TRANSFER_STATE_DONE) {
@@ -499,7 +508,8 @@ rclcpp_action::GoalResponse PassthroughTrajectoryController::goal_received_callb
     return rclcpp_action::GoalResponse::REJECT;
   }
 
-  if (trajectory_active_) {
+  const auto active_goal = get_rt_goal_from_non_rt();
+  if (!active_goal.has_value() || active_goal.value()) {
     RCLCPP_ERROR(get_node()->get_logger(), "Can't accept new trajectory. A trajectory is already executing.");
     return rclcpp_action::GoalResponse::REJECT;
   }
@@ -571,6 +581,13 @@ bool PassthroughTrajectoryController::check_goal_positions(
             " has: " + std::to_string(goal->trajectory.points[i].positions.size()) + " positions.";
       RCLCPP_ERROR(get_node()->get_logger(), "%s", msg.c_str());
       return false;
+    }
+    for (const double position : goal->trajectory.points[i].positions) {
+      if (!std::isfinite(position)) {
+        RCLCPP_ERROR(get_node()->get_logger(),
+                     "Can't accept new trajectory. Point nr %u has a position that is not a finite number.", i + 1);
+        return false;
+      }
     }
   }
   return true;
@@ -662,8 +679,6 @@ rclcpp_action::CancelResponse PassthroughTrajectoryController::goal_cancelled_ca
     // Mark the current goal as canceled
     auto result = std::make_shared<FollowJTrajAction::Result>();
     active_goal->setCanceled(result);
-
-    trajectory_active_ = false;
   }
   return rclcpp_action::CancelResponse::ACCEPT;
 }
@@ -674,7 +689,6 @@ void PassthroughTrajectoryController::goal_accepted_callback(
 {
   RCLCPP_INFO_STREAM(get_node()->get_logger(), "Accepted new trajectory with "
                                                    << goal_handle->get_goal()->trajectory.points.size() << " points.");
-  current_index_ = 0;
 
   // TODO(fexner): Merge goal tolerances with default tolerances
   auto map = create_joint_mapping(goal_handle->get_goal()->trajectory.joint_names);
@@ -749,6 +763,7 @@ void PassthroughTrajectoryController::goal_accepted_callback(
                                              << " sec");
 
   RealtimeGoalHandlePtr rt_goal = std::make_shared<RealtimeGoalHandle>(goal_handle);
+  rt_goal->execute();
   if (!set_rt_goal_from_non_rt(rt_goal)) {
     RCLCPP_ERROR(get_node()->get_logger(), "Failed to set active goal, aborting goal.");
     auto result = std::make_shared<control_msgs::action::FollowJointTrajectory::Result>();
@@ -762,11 +777,14 @@ void PassthroughTrajectoryController::goal_accepted_callback(
   // thread. First, we delete the existing (if any) timer by resetting the pointer and then create a new
   // one.
   //
-  rt_goal->execute();
   goal_handle_timer_.reset();
+  // A goal that ended less than a timer period ago has not reported its result, yet.
+  if (monitored_goal_) {
+    monitored_goal_->runNonRealtime();
+  }
+  monitored_goal_ = rt_goal;
   goal_handle_timer_ = get_node()->create_wall_timer(action_monitor_period_.to_chrono<std::chrono::nanoseconds>(),
                                                      std::bind(&RealtimeGoalHandle::runNonRealtime, rt_goal));
-  trajectory_active_ = true;
   return;
 }
 
@@ -776,11 +794,6 @@ bool PassthroughTrajectoryController::check_goal_tolerance()
   auto goal_tolerance = goal_tolerance_.try_get();
   if (!goal_tolerance) {
     RCLCPP_ERROR(get_node()->get_logger(), "Could not get goal tolerance, cannot check goal tolerance.");
-    return false;
-  }
-  auto joint_mapping = joint_trajectory_mapping_.try_get();
-  if (!joint_mapping) {
-    RCLCPP_ERROR(get_node()->get_logger(), "Could not get joint mapping, cannot check goal tolerance.");
     return false;
   }
   auto joint_names_internal = joint_names_.try_get();
@@ -796,7 +809,7 @@ bool PassthroughTrajectoryController::check_goal_tolerance()
   for (size_t i = 0; i < number_of_joints_; ++i) {
     const std::string joint_name = joint_names_internal->at(i);
     const auto& joint_tol = goal_tolerance->at(i);
-    const auto& setpoint = active_joint_traj_.points.back().positions[joint_mapping->at(joint_name)];
+    const auto& setpoint = active_joint_traj_.points.back().positions[joint_mapping_.at(joint_name)];
     const auto joint_pos = joint_position_state_interface_[i].get().get_optional();
     if (!joint_pos.has_value()) {
       return false;
@@ -814,7 +827,7 @@ bool PassthroughTrajectoryController::check_goal_tolerance()
       if (!joint_vel.has_value()) {
         return false;
       }
-      const auto& expected_vel = active_joint_traj_.points.back().velocities[joint_mapping->at(joint_name)];
+      const auto& expected_vel = active_joint_traj_.points.back().velocities[joint_mapping_.at(joint_name)];
       if (std::abs(joint_vel.value() - expected_vel) > joint_tol.velocity) {
         return false;
       }
@@ -825,7 +838,7 @@ bool PassthroughTrajectoryController::check_goal_tolerance()
       if (!joint_acc.has_value()) {
         return false;
       }
-      const auto& expected_acc = active_joint_traj_.points.back().accelerations[joint_mapping->at(joint_name)];
+      const auto& expected_acc = active_joint_traj_.points.back().accelerations[joint_mapping_.at(joint_name)];
       if (std::abs(joint_acc.value() - expected_acc) > joint_tol.acceleration) {
         return false;
       }
@@ -835,12 +848,15 @@ bool PassthroughTrajectoryController::check_goal_tolerance()
   return true;
 }
 
-void PassthroughTrajectoryController::end_goal()
+void PassthroughTrajectoryController::release_goal(const RealtimeGoalHandlePtr& ended_goal)
 {
-  trajectory_active_ = false;
-  if (!transfer_command_interface_->get().set_value(TRANSFER_STATE_IDLE)) {
-    RCLCPP_ERROR(get_node()->get_logger(), "Could not write to transfer command interface.");
-  }
+  // The action callbacks might have replaced the goal in the meantime. If the box is in use, the next cycle tries
+  // again.
+  rt_active_goal_.try_set([&ended_goal](RealtimeGoalHandlePtr& goal) {
+    if (goal == ended_goal) {
+      goal.reset();
+    }
+  });
 }
 
 std::unordered_map<std::string, size_t>

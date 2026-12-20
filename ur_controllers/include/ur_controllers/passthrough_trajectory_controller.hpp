@@ -66,6 +66,9 @@
 
 #include "ur_controllers/passthrough_trajectory_controller_parameters.hpp"
 
+// Forward declaration for unit-test friend (defined in test_passthrough_trajectory_controller.cpp).
+class PassthroughTrajectoryControllerTest;
+
 namespace ur_controllers
 {
 
@@ -118,6 +121,7 @@ private:
 
   RealtimeGoalHandleBuffer rt_active_goal_;         ///< Currently active action goal, if any.
   rclcpp::TimerBase::SharedPtr goal_handle_timer_;  ///< Timer to frequently check on the running goal
+  RealtimeGoalHandlePtr monitored_goal_;            ///< The goal goal_handle_timer_ reports on
   realtime_tools::RealtimeThreadSafeBox<std::unordered_map<std::string, size_t>> joint_trajectory_mapping_;
 
   rclcpp::Duration action_monitor_period_ = rclcpp::Duration(50ms);
@@ -125,7 +129,8 @@ private:
   /* Start an action server with an action called: /passthrough_trajectory_controller/forward_joint_trajectory. */
   void start_action_server(void);
 
-  void end_goal();
+  // Makes room for a new goal. Called from update(), which then resets the hardware when that is done.
+  void release_goal(const RealtimeGoalHandlePtr& ended_goal);
 
   bool check_goal_tolerance();
 
@@ -167,8 +172,10 @@ private:
   realtime_tools::RealtimeThreadSafeBox<std::vector<control_msgs::msg::JointTolerance>> goal_tolerance_;
   realtime_tools::RealtimeThreadSafeBox<rclcpp::Duration> goal_time_tolerance_{ rclcpp::Duration(0, 0) };
 
-  std::atomic<size_t> current_index_;
-  std::atomic<bool> trajectory_active_;
+  // Only used by update(), since the action callbacks run in another thread
+  RealtimeGoalHandlePtr started_goal_;  ///< The last goal that has been handed to the hardware interface
+  size_t current_index_;                ///< Number of points of started_goal_ that have been sent
+  std::unordered_map<std::string, size_t> joint_mapping_;  ///< Joint order of started_goal_
   rclcpp::Duration active_trajectory_elapsed_time_ = rclcpp::Duration::from_nanoseconds(0);
   rclcpp::Duration max_trajectory_time_ = rclcpp::Duration::from_nanoseconds(0);
   double scaling_factor_;
@@ -182,6 +189,9 @@ private:
   std::optional<std::reference_wrapper<hardware_interface::LoanedCommandInterface>> time_from_start_command_interface_;
 
   rclcpp::Clock::SharedPtr clock_;
+
+  // Lets the unit tests interrupt update() with the action callbacks
+  friend class ::PassthroughTrajectoryControllerTest;
 };
 }  // namespace ur_controllers
 #endif  // UR_CONTROLLERS__PASSTHROUGH_TRAJECTORY_CONTROLLER_HPP_
