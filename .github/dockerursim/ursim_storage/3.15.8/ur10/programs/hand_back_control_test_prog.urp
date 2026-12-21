@@ -50,6 +50,9 @@
             <ExpressionChar character=")"/>
           </expression>
         </Script>
+        <Wait type="Sleep">
+          <waitTime>10.0</waitTime>
+        </Wait>
       </children>
     </MainProgram>
   </children>
