@@ -9,6 +9,10 @@ on:
       - humble
 
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   humble_binary_testing:
     uses: ./.github/workflows/reusable_ici.yml
