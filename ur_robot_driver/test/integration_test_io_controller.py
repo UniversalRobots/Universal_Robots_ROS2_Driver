@@ -45,6 +45,8 @@ from builtin_interfaces.msg import Duration as DurationMsg
 
 sys.path.append(os.path.dirname(__file__))
 from test_common import (  # noqa: E402
+    reset_ursim_state,
+    ConfigurationInterface,
     ControllerManagerInterface,
     DashboardInterface,
     IoStatusInterface,
@@ -63,6 +65,7 @@ class IOControllerTest(unittest.TestCase):
         # Initialize the ROS context
         rclpy.init()
         cls.node = Node("io_controller_test")
+        assert reset_ursim_state(cls.node), "Failed to reset URSim state"
         time.sleep(1)
         cls.init_robot(cls)
 
@@ -76,6 +79,7 @@ class IOControllerTest(unittest.TestCase):
         self._dashboard_interface = DashboardInterface(self.node)
         self._controller_manager_interface = ControllerManagerInterface(self.node)
         self._io_status_controller_interface = IoStatusInterface(self.node)
+        self._configuration_controller_interface = ConfigurationInterface(self.node)
 
     def setUp(self):
         self._dashboard_interface.start_robot()
@@ -164,6 +168,11 @@ class IOControllerTest(unittest.TestCase):
 
     def test_set_payload_with_inertia(self):
         """Setting mass, COG and full inertia matrix should succeed."""
+        version = self._configuration_controller_interface.get_robot_software_version()
+        if version.major < 5 or (version.major == 5 and version.minor < 10):
+            self.skipTest(
+                "Setting payload with full inertia matrix is only supported on UR software >= 5.10"
+            )
         res = self._io_status_controller_interface.set_payload(
             mass=1.0,
             center_of_gravity=Vector3(x=0.1, y=0.0, z=0.2),
@@ -183,6 +192,11 @@ class IOControllerTest(unittest.TestCase):
 
         The service should wait for the transition to complete before verifying.
         """
+        version = self._configuration_controller_interface.get_robot_software_version()
+        if version.major < 5 or (version.major == 5 and version.minor < 10):
+            self.skipTest(
+                "set_payload with transition_time is only supported in driver version >= 5.10"
+            )
         res = self._io_status_controller_interface.set_payload(
             mass=1.0,
             center_of_gravity=Vector3(x=0.0, y=0.0, z=0.1),
@@ -209,6 +223,11 @@ class IOControllerTest(unittest.TestCase):
             },
             {"mass": 0.0, "cx": 0.0, "cy": 0.0, "cz": 0.0, "ixx": 0.0, "iyy": 0.0, "izz": 0.0},
         ]
+        version = self._configuration_controller_interface.get_robot_software_version()
+        if version.major < 5 or (version.major == 5 and version.minor < 10):
+            # No inertia support before 5.10: send mass and COG only.
+            payloads = [{**p, "ixx": 0.0, "iyy": 0.0, "izz": 0.0} for p in payloads]
+
         for p in payloads:
             res = self._io_status_controller_interface.set_payload(
                 mass=p["mass"],
