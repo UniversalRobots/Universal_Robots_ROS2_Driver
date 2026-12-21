@@ -27,10 +27,23 @@
 # POSSIBILITY OF SUCH DAMAGE.
 
 
+<<<<<<< HEAD:ur_bringup/launch/ur_dashboard_client.launch.py
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+=======
+import rclpy
+from rclpy.node import Node as ROSNode
+
+sys.path.append(os.path.dirname(__file__))
+from test_common import (  # noqa: E402
+    reset_ursim_state,
+    generate_driver_test_description,
+    DashboardInterface,
+    IoStatusInterface,
+)
+>>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910)):ur_robot_driver/test/example_move.py
 
 
 def generate_launch_description():
@@ -51,8 +64,20 @@ def generate_launch_description():
         )
     )
 
+<<<<<<< HEAD:ur_bringup/launch/ur_dashboard_client.launch.py
     # Initialize Arguments
     robot_ip = LaunchConfiguration("robot_ip")
+=======
+class ExampleMoveTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Initialize the ROS context
+        rclpy.init()
+        cls.node = ROSNode("example_move_test")
+        assert reset_ursim_state(cls.node), "Failed to reset URSim state"
+        time.sleep(1)
+        cls.init_robot(cls)
+>>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910)):ur_robot_driver/test/example_move.py
 
     dashboard_client_node = Node(
         package="ur_robot_driver",

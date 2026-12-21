@@ -1,0 +1,19 @@
+<URProgram name="external_control" installation="default" installationRelativePath="default" directory="/ursim/programs" createdIn="5.22.0" lastSavedIn="5.25.2" robotSerialNumber="20195599999" createdInPolyscopeProgramVersion="2" lastSavedInPolycopeProgramVersion="2" crcValue="1166256243">
+  <kinematics status="NOT_INITIALIZED" validChecksum="false">
+    <deltaTheta value="0.0, 0.0, 0.0, 0.0, 0.0, 0.0"/>
+    <a value="0.0, -0.425, -0.3922, 0.0, 0.0, 0.0"/>
+    <d value="0.1625, 0.0, 0.0, 0.1333, 0.0997, 0.0996"/>
+    <alpha value="1.570796327, 0.0, 0.0, 1.570796327, -1.570796327, 0.0"/>
+    <jointChecksum value="-1, -1, -1, -1, -1, -1"/>
+  </kinematics>
+  <children>
+    <InitVariablesNode/>
+    <MainProgram runOnlyOnce="true" InitVariablesNode="false">
+      <children>
+        <Contributed strategyClass="com.fzi.externalcontrol.ExternalControlNode" strategyProgramNodeType="External Control" strategyURCapDeveloper="FZI Research Center for Information Technology" strategyURCapName="External Control">
+          <dataModel/>
+        </Contributed>
+      </children>
+    </MainProgram>
+  </children>
+</URProgram>
