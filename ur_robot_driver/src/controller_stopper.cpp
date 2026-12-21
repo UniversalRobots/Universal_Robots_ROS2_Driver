@@ -42,20 +42,14 @@
 #include <string>
 #include <vector>
 
+#include <rclcpp/qos.hpp>
 #include <rclcpp/utilities.hpp>
 
 #include "ur_robot_driver/controller_stopper.hpp"
 
 ControllerStopper::ControllerStopper(const rclcpp::Node::SharedPtr& node, bool stop_controllers_on_startup)
-  : node_(node), stop_controllers_on_startup_(stop_controllers_on_startup), robot_running_(true)
+  : node_(node), stop_controllers_on_startup_(stop_controllers_on_startup), robot_running_(false)
 {
-  // Subscribes to a robot's running state topic. Ideally this topic is latched and only publishes
-  // on changes. However, this node only reacts on state changes, so a state published each cycle
-  // would also be fine.
-  robot_running_sub_ = node->create_subscription<std_msgs::msg::Bool>(
-      "io_and_status_controller/robot_program_running", 1,
-      std::bind(&ControllerStopper::robotRunningCallback, this, std::placeholders::_1));
-
   // Controller manager service to switch controllers
   controller_manager_srv_ = node_->create_client<controller_manager_msgs::srv::SwitchController>("controller_manager/"
                                                                                                  "switch_controller");
@@ -103,6 +97,12 @@ ControllerStopper::ControllerStopper(const rclcpp::Node::SharedPtr& node, bool s
     }
     robot_running_ = false;
   }
+
+  // Subscribe after startup initialization completes so latched delivery does not race with spin_until_future_complete
+  // or deactivate controllers prematurely when stop_controllers_on_startup == false.
+  robot_running_sub_ = node_->create_subscription<std_msgs::msg::Bool>(
+      "io_and_status_controller/robot_program_running", rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable(),
+      std::bind(&ControllerStopper::robotRunningCallback, this, std::placeholders::_1));
 }
 
 void ControllerStopper::findAndStopControllers()
