@@ -48,11 +48,7 @@ from test_common import (  # noqa: E402
     DashboardInterface,
     IoStatusInterface,
     generate_driver_test_description,
-<<<<<<< HEAD
-=======
     CB3,
-    wait_for_robot_program_state,
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
 )
 
 ALL_CONTROLLERS = [

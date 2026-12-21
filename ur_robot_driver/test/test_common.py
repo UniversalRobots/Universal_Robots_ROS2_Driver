@@ -704,27 +704,7 @@ def generate_dashboard_test_description(autoconnect="true"):
             "autoconnect": autoconnect,
         }.items(),
     )
-<<<<<<< HEAD
-    wait_robot_booted = _wait_robot_booted_action()
-
-    # On humble, ReadyToTest cannot be given an extended timeout via
-    # launch_testing.ready_to_test_action_timeout. Start the test runner immediately and let
-    # service waits (TIMEOUT_WAIT_SERVICE_INITIAL) cover robot boot; only delay the dashboard
-    # client until the robot is reachable.
-    starter = RegisterEventHandler(
-        OnProcessExit(target_action=wait_robot_booted, on_exit=dashboard_client)
-    )
-
-    return (
-        LaunchDescription(
-            _declare_launch_arguments()
-            + [ReadyToTest(), wait_robot_booted, starter, _ursim_action(ursim_version, ur_type)]
-        ),
-        {"wait_robot_booted": wait_robot_booted},
-    )
-=======
     return LaunchDescription(_declare_launch_arguments() + [ReadyToTest(), dashboard_client])
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
 
 
 def generate_mock_hardware_test_description(
@@ -826,7 +806,6 @@ def generate_driver_test_description_for_model(
     if ursim_type is None:
         ursim_type = ur_type
 
-<<<<<<< HEAD
     script_filename = PathJoinSubstitution(
         [FindPackageShare("ur_client_library"), "resources", "external_control.urscript"]
     )
@@ -884,43 +863,11 @@ def generate_driver_test_description_for_model(
     )
 
     wait_robot_booted = _wait_robot_booted_action()
-    driver_starter = RegisterEventHandler(
-        OnProcessExit(target_action=wait_robot_booted, on_exit=control_node)
-    )
+    # As in generate_driver_test_description, ReadyToTest stays immediate on humble.
+    driver_starter = _register_driver_on_ready(wait_robot_booted, control_node)
 
     # Use a per-model container name so leftover containers from a previous
     # parametrization can never be confused with the current one.
-=======
-    launch_arguments = {
-        "robot_ip": _robot_ip(),
-        "ur_type": ur_type,
-        "launch_rviz": "false",
-        "controller_spawner_timeout": str(controller_spawner_timeout),
-        "initial_joint_controller": initial_joint_controller,
-        "headless_mode": "true",
-        "launch_dashboard_client": "true",
-        "start_joint_controller": "false",
-    }
-    if use_currents_as_efforts is not None:
-        launch_arguments["use_currents_as_efforts"] = use_currents_as_efforts
-    if tf_prefix:
-        launch_arguments["tf_prefix"] = tf_prefix
-
-    robot_driver = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            PathJoinSubstitution(
-                [FindPackageShare("ur_robot_driver"), "launch", "ur_control.launch.py"]
-            )
-        ),
-        launch_arguments=launch_arguments.items(),
-    )
-    wait_robot_booted = _wait_robot_booted_action()
-    # ReadyToTest only once URSim has booted, so its startup doesn't count against the test timeouts
-    driver_starter = _register_driver_on_ready(wait_robot_booted, ReadyToTest(), robot_driver)
-
-    # Per-model container name so leftover containers from a previous
-    # parametrization are never confused with the current one.
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
     container_name = f"ursim_{ursim_type}"
 
     return LaunchDescription(

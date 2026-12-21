@@ -94,32 +94,10 @@ def _skip_unless_polyscope_x_10_14(test_case, polyscope_family, feature):
 
 
 @pytest.mark.launch_test
-<<<<<<< HEAD
-@launch_testing.parametrize(
-    "ursim_version, ur_type, autoconnect",
-    [
-        ("latest", "ur30", "false"),
-        ("10.14.0", "ur15", "true"),
-        ("10.12.0", "ur15", "true"),
-        ("3.15.8", "ur10", "true"),
-    ],
-)
-def generate_test_description(ursim_version, ur_type, autoconnect):
-    return generate_dashboard_test_description(ursim_version, ur_type, autoconnect)
-
-
-@launch_testing.post_shutdown_test()
-class TestWaitRobotBootedExitCode(unittest.TestCase):
-    def test_exit_code(self, proc_info, wait_robot_booted):
-        launch_testing.asserts.assertExitCodes(
-            proc_info, process=wait_robot_booted, allowable_exit_codes=[0]
-        )
-=======
 @launch_testing.parametrize("autoconnect", [("true"), ("false")])
 def generate_test_description(autoconnect):
     # URSim is started by CI. This test only launches the dashboard client.
     return generate_dashboard_test_description(autoconnect=autoconnect)
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
 
 
 class DashboardClientTest(unittest.TestCase):

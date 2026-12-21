@@ -329,16 +329,6 @@ if(BUILD_TESTING)
       LABELS
         ursim
     )
-<<<<<<< HEAD
-=======
-    add_launch_test(test/example_move.py
-      TIMEOUT
-        180
-      LABELS
-        ursim
-        dashboard_g5
-    )
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
     add_launch_test(test/integration_test_scaled_joint_controller.py
       TIMEOUT
         800
@@ -416,16 +406,6 @@ if(BUILD_TESTING)
         ursim
         dashboard_g5
     )
-<<<<<<< HEAD
-=======
-    add_launch_test(test/integration_test_twist_controller.py
-      TIMEOUT
-        800
-      LABELS
-        ursim
-        dashboard_g5
-    )
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
     add_launch_test(test/integration_test_trajectory_until.py
       TIMEOUT
         800
