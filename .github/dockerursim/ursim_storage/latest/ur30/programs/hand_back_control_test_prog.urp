@@ -1,0 +1,60 @@
+<URProgram name="hand_back_control_test_prog" installation="default" installationRelativePath="default" directory="/ursim/programs" createdIn="5.26.0" lastSavedIn="5.25.2" robotSerialNumber="20236999999" createdInPolyscopeProgramVersion="2" lastSavedInPolycopeProgramVersion="2" crcValue="1166256243">
+  <kinematics status="NOT_INITIALIZED" validChecksum="false">
+    <deltaTheta value="0.0, 0.0, 0.0, 0.0, 0.0, 0.0"/>
+    <a value="0.0, -0.637, -0.5037, 0.0, 0.0, 0.0"/>
+    <d value="0.2363, 0.0, 0.0, 0.201, 0.1593, 0.1543"/>
+    <alpha value="1.570796327, 0.0, 0.0, 1.570796327, -1.570796327, 0.0"/>
+    <jointChecksum value="-1, -1, -1, -1, -1, -1"/>
+  </kinematics>
+  <children>
+    <InitVariablesNode/>
+    <MainProgram runOnlyOnce="true" InitVariablesNode="false">
+      <children>
+        <Contributed strategyClass="com.fzi.externalcontrol.ExternalControlNode" strategyProgramNodeType="External Control" strategyURCapDeveloper="FZI Research Center for Information Technology" strategyURCapName="External Control">
+          <dataModel/>
+        </Contributed>
+        <Script type="Line">
+          <expression>
+            <ExpressionChar character="s"/>
+            <ExpressionChar character="o"/>
+            <ExpressionChar character="c"/>
+            <ExpressionChar character="k"/>
+            <ExpressionChar character="e"/>
+            <ExpressionChar character="t"/>
+            <ExpressionChar character="_"/>
+            <ExpressionChar character="o"/>
+            <ExpressionChar character="p"/>
+            <ExpressionChar character="e"/>
+            <ExpressionChar character="n"/>
+            <ExpressionChar character="("/>
+            <ExpressionChar character="&quot;"/>
+            <ExpressionChar character="1"/>
+            <ExpressionChar character="9"/>
+            <ExpressionChar character="2"/>
+            <ExpressionChar character="."/>
+            <ExpressionChar character="1"/>
+            <ExpressionChar character="6"/>
+            <ExpressionChar character="8"/>
+            <ExpressionChar character="."/>
+            <ExpressionChar character="5"/>
+            <ExpressionChar character="6"/>
+            <ExpressionChar character="."/>
+            <ExpressionChar character="1"/>
+            <ExpressionChar character="&quot;"/>
+            <ExpressionChar character=","/>
+            <ExpressionChar character=" "/>
+            <ExpressionChar character="2"/>
+            <ExpressionChar character="0"/>
+            <ExpressionChar character="9"/>
+            <ExpressionChar character="5"/>
+            <ExpressionChar character="7"/>
+            <ExpressionChar character=")"/>
+          </expression>
+        </Script>
+        <Wait type="Sleep">
+          <waitTime>10.0</waitTime>
+        </Wait>
+      </children>
+    </MainProgram>
+  </children>
+</URProgram>
