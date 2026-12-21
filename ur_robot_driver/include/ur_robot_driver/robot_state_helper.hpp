@@ -111,7 +111,7 @@ private:
   std::atomic<bool> error_ = false;
   std::atomic<bool> in_action_;
   std::atomic<bool> goal_pending_ = false;
-  std::atomic<bool> program_running_;
+  std::atomic<bool> program_running_ = false;
 
   // workers poll this to exit their wait loops and dashboard-service calls before the helper is torn down.
   std::atomic<bool> stop_requested_ = false;
