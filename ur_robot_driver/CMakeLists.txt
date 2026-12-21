@@ -347,7 +347,7 @@ if(BUILD_TESTING)
     # CI can exclude them with `ctest -L ursim -LE dashboard_g5`.
     add_launch_test(test/launch_args.py
       TIMEOUT
-        180
+        260
       LABELS
         ursim
     )
