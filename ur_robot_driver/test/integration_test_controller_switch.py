@@ -49,6 +49,7 @@ from test_common import (  # noqa: E402
     IoStatusInterface,
     generate_driver_test_description,
     CB3,
+    wait_for_robot_program_state,
 )
 
 ALL_CONTROLLERS = [
@@ -98,6 +99,8 @@ class ControllerSwitchTest(unittest.TestCase):
         self._dashboard_interface.start_robot()
         time.sleep(1)
         self.assertTrue(self._io_status_controller_interface.resend_robot_program().success)
+        program_state = wait_for_robot_program_state(self.node, True, 10.0)
+        self.assertEqual(program_state, True)
 
     def test_activating_multiple_controllers_same_interface_fails(self):
         # Deactivate all writing controllers
