@@ -1,0 +1,201 @@
+<Installation directory="/ursim/programs" fileName="default" showSpeedSliderOnRunTab="false">
+  <IOs>
+    <DigitalInputNames value=", , , , , , , "/>
+    <DigitalOutputNames value=", , , , , , , "/>
+    <ToolDigitalInputNames value=", "/>
+    <ToolDigitalOutputNames value=", "/>
+    <ToolAnalogInputNames value=", "/>
+    <AnalogInputNames value=", "/>
+    <AnalogOutputNames value=", "/>
+    <ConfigurableInputNames value=", , , , , , , "/>
+    <ConfigurableOutputNames value=", , , , , , , "/>
+    <outputSignalOptions value="0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0"/>
+    <analogInputRange value="1, 1, 1, 1"/>
+    <analogOutputDomain value="0, 0"/>
+    <DigitalInputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <ToolDigitalInputActions value="NONE, NONE"/>
+    <ConfigurableInputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <DigitalOutputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <ToolDigitalOutputActions value="NONE, NONE"/>
+    <AnalogOutputActions value="NONE, NONE"/>
+    <ConfigurableOutputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <ModbusUnits/>
+    <GeneralPurposeBooleanRegisterInputNames value=", , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , "/>
+    <GeneralPurposeBooleanRegisterOutputNames value=", , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , "/>
+    <GeneralPurposeIntRegisterInputNames value=", , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , "/>
+    <GeneralPurposeIntRegisterOutputNames value=", , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , "/>
+    <GeneralPurposeFloatRegisterInputNames value=", , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , "/>
+    <GeneralPurposeFloatRegisterOutputNames value=", , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , , "/>
+    <GeneralPurposeBooleanRegisterInputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <GeneralPurposeBooleanRegisterOutputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <GeneralPurposeIntRegisterOutputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <GeneralPurposeFloatRegisterOutputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+    <euromapOutputModificationChoice value="1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1"/>
+    <euromapOutputActions value="NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE"/>
+  </IOs>
+  <Version projectName="URSoftware" major="3" minor="15" bugfix="8" buildNumber="106339" buildDate="Jun 20 2022, 12:00:00"/>
+  <LastSavedInVersion projectName="URSoftware" major="3" minor="15" bugfix="8" buildNumber="106339" buildDate="Jun 20 2022, 12:00:00"/>
+  <SmoothTransitionSettings transitionHardness="SOFT"/>
+  <ToolCommSettings toolOutputVoltage="ZERO"/>
+  <Features>
+    <CameraView>
+      <worldTransform class="WorldTransform">
+        <WorldtoMarshal showAxes="false" isVariable="false" baseAngle="0.0" tiltAngle="0.0"/>
+      </worldTransform>
+    </CameraView>
+    <BaseView>
+      <BaseView showAxes="false" joggable="true" isVariable="false" id="1b785537-e70a-4c26-a8af-4602e931277e"/>
+    </BaseView>
+    <ToolView>
+      <ToolView showAxes="false" joggable="true" isVariable="false" id="3a9e24b6-0faf-4e81-8344-6af13d2e6405"/>
+    </ToolView>
+  </Features>
+  <SafetySettings>
+[MiscConfiguration]
+teach_pendant = 1
+euromap67 = 0
+
+[SafetyLimits BoundaryPlane0]
+name = Safety plane 0
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits BoundaryPlane1]
+name = Safety plane 1
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits BoundaryPlane2]
+name = Safety plane 2
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits BoundaryPlane3]
+name = Safety plane 3
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits BoundaryPlane4]
+name = Safety plane 4
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits BoundaryPlane5]
+name = Safety plane 5
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits BoundaryPlane6]
+name = Safety plane 6
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits BoundaryPlane7]
+name = Safety plane 7
+displacement = 0.0
+mode = DISABLED
+planeNormal = [0.0, 0.0, 0.0]
+distanceToOrigin = 0.0
+
+[SafetyLimits ToolOrientation]
+tcpOrientationVector = [0.0, 0.0, 1.0]
+maximumTcpOrientationDeviation = 3.159045946109736
+mode = DISABLED
+
+[SafetySetup]
+verified = true
+withPositionLimits = [true, true, true, true, true, true]
+
+[Safety Checksum]
+version = 3.2
+crc = 2295235740
+
+[SafetyIOConfiguration Inputs]
+emergencyStopInputA = 255
+emergencyStopInputB = 255
+reducedModeInputA = 255
+reducedModeInputB = 255
+safeguardStopResetInputA = 0
+safeguardStopResetInputB = 1
+threePositionEnablingInputA = 255
+threePositionEnablingInputB = 255
+operationalModeInputA = 255
+operationalModeInputB = 255
+automaticModeSafeguardStopInputA = 255
+automaticModeSafeguardStopInputB = 255
+automaticModeSafeguardStopResetInputA = 255
+automaticModeSafeguardStopResetInputB = 255
+
+[SafetyIOConfiguration Outputs]
+systemEmergencyStopOutputA = 255
+systemEmergencyStopOutputB = 255
+robotMovingOutputA = 255
+robotMovingOutputB = 255
+robotNotStoppingOutputA = 255
+robotNotStoppingOutputB = 255
+reducedModeOutputA = 255
+reducedModeOutputB = 255
+notReducedModeOutputA = 255
+notReducedModeOutputB = 255
+
+[SafetyLimits Normal Values]
+maxTcpSpeed = 1.5
+maxForce = 150.0
+maxPower = 300.0
+maxMomentum = 25.0
+
+[SafetyLimits Normal Joints]
+maxJointSpeed = [2.2943951023931954, 2.2943951023931954, 3.3415926535897933, 3.3415926535897933, 3.3415926535897933, 3.3415926535897933]
+minJointPosition = [6.230825429179586, 6.230825429179586, 6.230825429179586, 6.230825429179586, 6.230825429179586, 6.230825429179586]
+maxJointPosition = [0.05235987799999986, 0.05235987799999986, 0.05235987799999986, 0.05235987799999986, 0.05235987799999986, 0.05235987799999986]
+minJointRevolutions = [-2, -2, -2, -2, -2, -2]
+maxJointRevolutions = [1, 1, 1, 1, 1, 1]
+
+[SafetyLimits Reduced Values]
+maxTcpSpeed = 0.75
+maxForce = 120.0
+maxPower = 200.0
+maxMomentum = 10.0
+
+[SafetyLimits Reduced Joints]
+maxJointSpeed = [2.2943951023931954, 2.2943951023931954, 3.3415926535897933, 3.3415926535897933, 3.3415926535897933, 3.3415926535897933]
+minJointPosition = [6.230825429179586, 6.230825429179586, 6.230825429179586, 6.230825429179586, 6.230825429179586, 6.230825429179586]
+maxJointPosition = [0.05235987799999986, 0.05235987799999986, 0.05235987799999986, 0.05235987799999986, 0.05235987799999986, 0.05235987799999986]
+minJointRevolutions = [-2, -2, -2, -2, -2, -2]
+maxJointRevolutions = [1, 1, 1, 1, 1, 1]
+
+</SafetySettings>
+  <ResourceControlSettings/>
+  <TCPSettings activePose="TCP" toolPayload="0.01">
+    <availablePoses>
+      <tcp id="2ddd7276-d480-48db-b16e-909397a66c8f" name="TCP" offset="0.0, 0.0, 0.0, 0.0, 0.0, 0.0"/>
+    </availablePoses>
+  </TCPSettings>
+  <ContinuousPulse/>
+  <DefaultProgramSettings autoLoad="false"/>
+  <Contributions>
+    <URCaps>
+      <Contributed ownerId="com.ur.urcap.conveyortracking" id="ConveyorTracking" installationContributionTitle="Conveyor Tracking" vendor="Universal Robots" name="Conveyor Tracking">
+        <data key="major.version" value="3"/>
+        <data key="minor.version" value="15"/>
+      </Contributed>
+      <Contributed ownerId="com.ur.urcap.ethernetip" id="EthernetIP" installationContributionTitle="EtherNet/IP" vendor="Universal Robots" name="Ethernet/IP"/>
+      <Contributed ownerId="com.ur.urcap.profinet" id="com.ur.urcap.profinet" installationContributionTitle="PROFINET" vendor="Universal Robots" name="Profinet"/>
+      <Contributed ownerId="com.fzi.externalcontrol" id="com.fzi.externalcontrol.impl.ExternalControlInstallationNodeService" installationContributionTitle="External Control" vendor="FZI Research Center for Information Technology" name="External Control"/>
+    </URCaps>
+  </Contributions>
+</Installation>
