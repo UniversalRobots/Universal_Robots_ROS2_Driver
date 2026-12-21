@@ -31,6 +31,7 @@
 #include <rclcpp/logging.hpp>
 #include <ur_robot_driver/robot_state_helper.hpp>
 
+#include "rclcpp/qos.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/create_server.hpp"
 #include "ur_client_library/ur/datatypes.h"
@@ -50,16 +51,17 @@ RobotStateHelper::RobotStateHelper(const rclcpp::NodeOptions& options, RobotVers
   robot_mode_sub_cb_ = create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
   rclcpp::SubscriptionOptions sub_options;
   sub_options.callback_group = robot_mode_sub_cb_;
+  const auto latched_qos = rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable();
   // Topic on which the robot_mode is published by the driver
   robot_mode_sub_ = create_subscription<ur_dashboard_msgs::msg::RobotMode>(
-      "io_and_status_controller/robot_mode", rclcpp::SensorDataQoS(),
+      "io_and_status_controller/robot_mode", latched_qos,
       std::bind(&RobotStateHelper::robotModeCallback, this, std::placeholders::_1), sub_options);
   // Topic on which the safety is published by the driver
   safety_mode_sub_ = create_subscription<ur_dashboard_msgs::msg::SafetyMode>(
-      "io_and_status_controller/safety_mode", 1,
+      "io_and_status_controller/safety_mode", latched_qos,
       std::bind(&RobotStateHelper::safetyModeCallback, this, std::placeholders::_1));
   program_running_sub = create_subscription<std_msgs::msg::Bool>(
-      "io_and_status_controller/robot_program_running", 1,
+      "io_and_status_controller/robot_program_running", latched_qos,
       [this](std_msgs::msg::Bool::UniquePtr msg) -> void { program_running_ = msg->data; });
 
   service_cb_grp_ = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
