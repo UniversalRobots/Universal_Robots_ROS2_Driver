@@ -842,7 +842,6 @@ def generate_driver_test_description_for_model(
         PythonLaunchDescriptionSource(description_launchfile),
         launch_arguments=launch_arguments.items(),
     )
-<<<<<<< HEAD
 
     control_node = Node(
         package="controller_manager",
@@ -855,25 +854,15 @@ def generate_driver_test_description_for_model(
     )
 
     wait_robot_booted = _wait_robot_booted_action()
-    driver_starter = RegisterEventHandler(
-        OnProcessExit(target_action=wait_robot_booted, on_exit=control_node)
-    )
-
-    # Use a per-model container name so leftover containers from a previous
-    # parametrization can never be confused with the current one.
-=======
-    wait_robot_booted = _wait_robot_booted_action()
     # ReadyToTest only once URSim has booted, so its startup doesn't count against the test timeouts
-    driver_starter = _register_driver_on_ready(wait_robot_booted, ReadyToTest(), robot_driver)
+    driver_starter = _register_driver_on_ready(wait_robot_booted, ReadyToTest(), control_node)
 
     # Per-model container name so leftover containers from a previous
     # parametrization are never confused with the current one.
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
     container_name = f"ursim_{ursim_type}"
 
     return LaunchDescription(
         [
-            ReadyToTest(),
             wait_robot_booted,
             rsp,
             _ursim_action(
