@@ -34,16 +34,12 @@ Verifies that the driver can publish joint efforts from either RTDE field:
 * ``actual_current`` (default, ``use_currents_as_efforts:=true``)
 * ``actual_current_as_torque`` (``use_currents_as_efforts:=false``)
 
-<<<<<<< HEAD
-Requires a UR5e URSim image with PolyScope >= 5.23.0 / 10.11.0 for the torque mode.
-=======
-Requires PolyScope >= 5.23.0 / 10.11.0 for the default torque mode. CB3 images only exercise
+Requires PolyScope >= 5.23.0 / 10.11.0 for the torque mode. CB3 images only exercise
 current-based efforts, because they have no ``actual_current_as_torque`` field.
 
 Magnitude checks that distinguish Nm from A are calibrated for a UR5e and run only when
 ``UR_CI_UR_TYPE`` is ``ur5e`` (the local default). Other models only check that six finite
 efforts are published.
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
 """
 
 import math
@@ -87,20 +83,12 @@ def _effort_cases():
     version = os.environ.get("UR_CI_URSIM_VERSION", "latest")
     if version.startswith("3.") or _ci_ur_type() in ("ur3", "ur5", "ur10"):
         return ["true"]
-    # None omits the launch argument and asserts the default torque mode.
+    # None omits the launch argument and asserts the default current mode.
     return [None, "false", "true"]
 
 
 @pytest.mark.launch_test
-<<<<<<< HEAD
-@launch_testing.parametrize(
-    "use_currents_as_efforts",
-    # None: omit the launch argument and assert the default is current mode.
-    [(None), ("false"), ("true")],
-)
-=======
 @launch_testing.parametrize("use_currents_as_efforts", _effort_cases())
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
 def generate_test_description(use_currents_as_efforts):
     return generate_driver_test_description(
         use_currents_as_efforts=use_currents_as_efforts,
@@ -158,19 +146,11 @@ class JointEffortsTest(unittest.TestCase):
                 or (version.major == 10 and version.minor < 11)
                 or version.major < 5
             )
-<<<<<<< HEAD
-            self.assertFalse(
-                unsupported,
-                f"URSim software {version.major}.{version.minor} does not support "
-                "actual_current_as_torque; need >= 5.23.0 / 10.11.0 for torque effort mode.",
-            )
-=======
             if unsupported:
                 self.skipTest(
                     f"URSim software {version.major}.{version.minor} does not support "
                     "actual_current_as_torque; need >= 5.23.0 / 10.11.0."
                 )
->>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))
 
         joint_state = self._wait_for_joint_state()
 
