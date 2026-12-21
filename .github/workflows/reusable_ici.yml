@@ -36,6 +36,7 @@ on:
         type: string
 
 jobs:
+<<<<<<< HEAD
   reusable_ici:
     name: ${{ inputs.ros_distro }} ${{ inputs.ros_repo }}
     runs-on: ubuntu-24.04
@@ -112,3 +113,26 @@ jobs:
               (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'release'))
               || steps.robot_models_changes.outputs.changed == 'true'
             ) && '-DUR_ROBOT_DRIVER_RUN_ROBOT_MODELS_TEST=ON' || '' }}
+=======
+  build:
+    uses: ./.github/workflows/reusable_ici_build.yml
+    with:
+      ref_for_scheduled_build: ${{ inputs.ref_for_scheduled_build }}
+      upstream_workspace: ${{ inputs.upstream_workspace }}
+      ros_distro: ${{ inputs.ros_distro }}
+      ros_repo: ${{ inputs.ros_repo }}
+      ccache_dir: ${{ inputs.ccache_dir }}
+      rosdep_skip_keys: ${{ inputs.rosdep_skip_keys }}
+
+  integration_test:
+    needs: build
+    uses: ./.github/workflows/reusable_ici_integration_test.yml
+    with:
+      ref_for_scheduled_build: ${{ inputs.ref_for_scheduled_build }}
+      upstream_workspace: ${{ inputs.upstream_workspace }}
+      ros_distro: ${{ inputs.ros_distro }}
+      ros_repo: ${{ inputs.ros_repo }}
+      workspace_cache_key: ${{ needs.build.outputs.workspace_cache_key }}
+      ci_image: ${{ needs.build.outputs.ci_image }}
+      ci_image_artifact: ${{ needs.build.outputs.ci_image_artifact }}
+>>>>>>> c0ed29c (Split build and tests to reduce number of URSim startups (#1910))

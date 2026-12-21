@@ -39,15 +39,10 @@ from rclpy.node import Node
 
 
 from launch import LaunchDescription
-from launch.actions import (
-    ExecuteProcess,
-    IncludeLaunchDescription,
-    RegisterEventHandler,
-)
-from launch.event_handlers import OnProcessExit
+from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.substitutions import FindPackagePrefix, FindPackageShare
+from launch.substitutions import PathJoinSubstitution
+from launch_ros.substitutions import FindPackageShare
 
 import launch_testing
 from launch_testing.actions import ReadyToTest
@@ -55,9 +50,17 @@ from launch_testing.actions import ReadyToTest
 sys.path.append(os.path.dirname(__file__))
 from test_common import (  # noqa: E402
     ControllerManagerInterface,
+    _ci_ur_type,
     _declare_launch_arguments,
-    _ursim_action,
+    _register_driver_on_ready,
+    _robot_ip,
+    _wait_robot_booted_action,
 )
+
+# wait_robot_booted.py polls for 180s. launch_testing stops waiting for
+# ReadyToTest before that unless this is longer, which would fail a
+# slow-but-successful boot.
+_READY_AFTER_BOOT_TIMEOUT = 260
 
 
 @pytest.mark.launch_test
@@ -65,10 +68,11 @@ from test_common import (  # noqa: E402
     "launch_dashboard_client",
     [("true"), ("false")],
 )
+@launch_testing.ready_to_test_action_timeout(_READY_AFTER_BOOT_TIMEOUT)
 def generate_test_description(launch_dashboard_client):
-    ur_type = LaunchConfiguration("ur_type")
+    ur_type = _ci_ur_type()
     launch_arguments = {
-        "robot_ip": "192.168.56.101",
+        "robot_ip": _robot_ip(),
         "ur_type": ur_type,
         "launch_rviz": "false",
         "controller_spawner_timeout": str(120),
@@ -77,6 +81,8 @@ def generate_test_description(launch_dashboard_client):
         "launch_dashboard_client": launch_dashboard_client,
         "start_joint_controller": "false",
     }
+    if ur_type in ("ur3", "ur5", "ur10"):
+        launch_arguments["use_currents_as_efforts"] = "true"
 
     robot_driver = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -86,27 +92,12 @@ def generate_test_description(launch_dashboard_client):
         ),
         launch_arguments=launch_arguments.items(),
     )
-    wait_dashboard_server = ExecuteProcess(
-        cmd=[
-            PathJoinSubstitution(
-                [
-                    FindPackagePrefix("ur_robot_driver"),
-                    "bin",
-                    "wait_dashboard_server.sh",
-                ]
-            )
-        ],
-        name="wait_dashboard_server",
-        output="screen",
-    )
-    driver_starter = RegisterEventHandler(
-        OnProcessExit(target_action=wait_dashboard_server, on_exit=robot_driver)
-    )
+    wait_robot_booted = _wait_robot_booted_action()
+    # Hold the test until the waiter exits. Releasing it up front lets the
+    # "dashboard client absent" assertion pass when the driver never starts.
+    driver_starter = _register_driver_on_ready(wait_robot_booted, robot_driver, ReadyToTest())
 
-    return LaunchDescription(
-        _declare_launch_arguments()
-        + [ReadyToTest(), wait_dashboard_server, _ursim_action(), driver_starter]
-    )
+    return LaunchDescription(_declare_launch_arguments() + [wait_robot_booted, driver_starter])
 
 
 class DashboardClientTest(unittest.TestCase):
