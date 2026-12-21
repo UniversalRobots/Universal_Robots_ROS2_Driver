@@ -57,18 +57,12 @@ from test_common import (  # noqa: E402
     _wait_robot_booted_action,
 )
 
-# wait_robot_booted.py polls for 180s. launch_testing stops waiting for
-# ReadyToTest before that unless this is longer, which would fail a
-# slow-but-successful boot.
-_READY_AFTER_BOOT_TIMEOUT = 260
-
 
 @pytest.mark.launch_test
 @launch_testing.parametrize(
     "launch_dashboard_client",
     [("true"), ("false")],
 )
-@launch_testing.ready_to_test_action_timeout(_READY_AFTER_BOOT_TIMEOUT)
 def generate_test_description(launch_dashboard_client):
     ur_type = _ci_ur_type()
     launch_arguments = {
@@ -93,11 +87,14 @@ def generate_test_description(launch_dashboard_client):
         launch_arguments=launch_arguments.items(),
     )
     wait_robot_booted = _wait_robot_booted_action()
-    # Hold the test until the waiter exits. Releasing it up front lets the
-    # "dashboard client absent" assertion pass when the driver never starts.
-    driver_starter = _register_driver_on_ready(wait_robot_booted, robot_driver, ReadyToTest())
+    # On humble, ReadyToTest cannot be delayed via launch_testing.ready_to_test_action_timeout,
+    # so it is released up front. setUpClass waits for the controller_manager, which only
+    # comes up after the driver has started.
+    driver_starter = _register_driver_on_ready(wait_robot_booted, robot_driver)
 
-    return LaunchDescription(_declare_launch_arguments() + [wait_robot_booted, driver_starter])
+    return LaunchDescription(
+        _declare_launch_arguments() + [ReadyToTest(), wait_robot_booted, driver_starter]
+    )
 
 
 class DashboardClientTest(unittest.TestCase):
