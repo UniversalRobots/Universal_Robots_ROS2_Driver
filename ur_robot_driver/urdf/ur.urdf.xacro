@@ -40,7 +40,7 @@
 
   <!--   tool communication related parameters-->
   <xacro:arg name="use_tool_communication" default="false" />
-  <xacro:arg name="tool_voltage" default="0" />
+  <xacro:arg name="tool_voltage" default="" />
   <xacro:arg name="tool_voltage_t2" default="" />
   <xacro:arg name="tool_parity" default="0" />
   <xacro:arg name="tool_baud_rate" default="115200" />

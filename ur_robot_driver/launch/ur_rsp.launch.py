@@ -432,8 +432,9 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             "tool_voltage",
-            default_value="0",  # 0 being a conservative value that won't destroy anything
-            description="Tool voltage that will be setup.",
+            default_value="",
+            description="Startup voltage for connector T0 (0, 12 or 24). Empty leaves T0 unchanged. "
+            "Only effective, if use_tool_communication is set to True.",
         )
     )
     declared_arguments.append(
