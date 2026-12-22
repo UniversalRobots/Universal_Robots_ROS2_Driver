@@ -298,6 +298,50 @@ TEST(RobotStateHelperGoalCallback, InActionFalseOnConstruction)
   EXPECT_FALSE(helper.isInAction());
 }
 
+TEST(RobotStateHelperGoalCallback, AcceptsGoalWhenLatchedModesPublishedBeforeCreation)
+{
+  auto pub_node = std::make_shared<rclcpp::Node>("rsh_latched_mode_pub");
+  const auto latched_qos = rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable();
+
+  auto robot_mode_pub =
+      pub_node->create_publisher<ur_dashboard_msgs::msg::RobotMode>("io_and_status_controller/robot_mode", latched_qos);
+  auto safety_mode_pub = pub_node->create_publisher<ur_dashboard_msgs::msg::SafetyMode>(
+      "io_and_status_controller/safety_mode", latched_qos);
+
+  ur_dashboard_msgs::msg::RobotMode robot_mode_msg;
+  robot_mode_msg.mode = static_cast<int8_t>(urcl::RobotMode::POWER_OFF);
+  robot_mode_pub->publish(robot_mode_msg);
+
+  ur_dashboard_msgs::msg::SafetyMode safety_mode_msg;
+  safety_mode_msg.mode = static_cast<int8_t>(urcl::SafetyMode::NORMAL);
+  safety_mode_pub->publish(safety_mode_msg);
+
+  auto version_query = []() {
+    return std::make_shared<urcl::VersionInformation>(urcl::VersionInformation::fromString("5.21.0"));
+  };
+  rclcpp::NodeOptions options;
+  options.arguments(std::vector<std::string>{ "--ros-args", "-r", "__node:=rsh_late_joiner_helper" });
+  auto helper = std::make_shared<RobotStateHelperTestWrapper>(version_query, options);
+
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(pub_node);
+  executor.add_node(helper);
+  std::thread spin_thread([&executor]() { executor.spin(); });
+
+  const bool accepted = waitFor(
+      [&helper]() {
+        return helper->callGoalCallback(makeUuid(), makeGoal()) == rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
+      },
+      3s);
+
+  executor.cancel();
+  if (spin_thread.joinable()) {
+    spin_thread.join();
+  }
+
+  EXPECT_TRUE(accepted);
+}
+
 // ---------------------------------------------------------------------------
 // Lifecycle / interruptibility tests
 // ---------------------------------------------------------------------------
