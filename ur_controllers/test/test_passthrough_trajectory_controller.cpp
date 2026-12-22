@@ -43,6 +43,7 @@
 #include <utility>
 #include <vector>
 
+#include "action_msgs/srv/cancel_goal.hpp"
 #include "control_msgs/action/follow_joint_trajectory.hpp"
 #include "controller_interface/controller_interface_params.hpp"
 #include "hardware_interface/loaned_command_interface.hpp"
@@ -52,6 +53,7 @@
 #include "rclcpp_action/rclcpp_action.hpp"
 #include "ur_controllers/passthrough_trajectory_controller.hpp"
 
+using CancelResponse = action_msgs::srv::CancelGoal::Response;
 using ur_controllers::TRANSFER_STATE_DONE;
 using ur_controllers::TRANSFER_STATE_IDLE;
 using ur_controllers::TRANSFER_STATE_IN_MOTION;
@@ -81,6 +83,7 @@ public:
   ~LogHook()
   {
     rcutils_logging_set_output_handler(previous_handler_);
+    EXPECT_EQ(function_, nullptr) << "Nothing has logged '" << text_ << "'";
     function_ = nullptr;
   }
 
@@ -220,9 +223,25 @@ protected:
     return goal;
   }
 
-  void cancel(const std::shared_ptr<Goal>& goal)
+  int cancel(const std::shared_ptr<Goal>& goal)
   {
-    wait_for("the cancel response", client_->async_cancel_goal(goal->handle));
+    const auto response = wait_for("the cancel response", client_->async_cancel_goal(goal->handle));
+    return response->return_code;
+  }
+
+  // The controller reports results from a timer. Without it, they wait until the timers are reset.
+  std::vector<rclcpp::TimerBase::SharedPtr> stop_timers()
+  {
+    std::vector<rclcpp::TimerBase::SharedPtr> timers;
+    controller_.get_node()->get_node_base_interface()->for_each_callback_group(
+        [&timers](const rclcpp::CallbackGroup::SharedPtr& group) {
+          group->find_timer_ptrs_if([&timers](const rclcpp::TimerBase::SharedPtr& timer) {
+            timer->cancel();
+            timers.push_back(timer);
+            return false;
+          });
+        });
+    return timers;
   }
 
   rclcpp_action::ResultCode wait_for_result(const std::shared_ptr<Goal>& goal)
@@ -252,19 +271,6 @@ protected:
   {
     std::unique_lock<std::shared_mutex> lock(commands_.at(command)->get_mutex());
     std::async(std::launch::async, [this]() { update(); }).get();
-  }
-
-  // update() starts with a copy of the active goal. Here, the action callbacks replace that goal right after the copy.
-  void update_interrupted_by(const std::function<void()>& callbacks)
-  {
-    auto copied_goal = controller_.get_rt_goal_from_non_rt();
-    ASSERT_TRUE(copied_goal.has_value());
-    callbacks();
-    auto new_goal = controller_.get_rt_goal_from_non_rt();
-    ASSERT_TRUE(new_goal.has_value());
-    ASSERT_TRUE(controller_.set_rt_goal_from_non_rt(*copied_goal));
-    update();
-    ASSERT_TRUE(controller_.set_rt_goal_from_non_rt(*new_goal));
   }
 
   // Takes the points from the controller, as the hardware interface does. Returns how many it got.
@@ -335,6 +341,7 @@ TEST_F(PassthroughTrajectoryControllerTest, GoalSentRightAfterACancelWaitsForThe
 {
   const auto canceled_goal = send_goal();
   EXPECT_EQ(receive_trajectory(), 3);
+  stop_timers();  // The new goal comes before the result of the canceled one was reported.
   cancel(canceled_goal);
   const auto new_goal = send_goal();
 
@@ -376,15 +383,15 @@ TEST_F(PassthroughTrajectoryControllerTest, GoalSentAfterAHardwareAbortWaitsForT
 }
 
 // The action callbacks run in another thread than update(). Here, a cancel and the next goal arrive while update() is
-// writing a point of the first goal.
+// writing a point of the first goal. The next goal lists its joints in another order.
 TEST_F(PassthroughTrajectoryControllerTest, GoalReplacedWhileAPointIsWrittenIsExecuted)
 {
-  const auto canceled_goal = send_goal();
+  const auto canceled_goal = send_goal(make_goal(1.0));
   std::shared_ptr<Goal> new_goal;
   commands_.at("time_from_start")->set_on_set_command_limiter([&](const double value, bool&) {
     if (!new_goal) {
       cancel(canceled_goal);
-      new_goal = send_goal();
+      new_goal = send_goal(make_goal(2.0, true));
     }
     return value;
   });
@@ -392,10 +399,12 @@ TEST_F(PassthroughTrajectoryControllerTest, GoalReplacedWhileAPointIsWrittenIsEx
   set_transfer_state(TRANSFER_STATE_WAITING_FOR_POINT);
   update();
   ASSERT_NE(new_goal, nullptr);
+  expect_point(1.0, 1);
 
   update(10);
   EXPECT_EQ(abort(), 1.0);
   expect_executed_after_stop(new_goal);
+  expect_point(2.0, 3);
   EXPECT_EQ(wait_for_result(canceled_goal), rclcpp_action::ResultCode::CANCELED);
 }
 
@@ -420,23 +429,53 @@ TEST_F(PassthroughTrajectoryControllerTest, GoalReplacedWhileItIsAbortedIsExecut
   EXPECT_EQ(wait_for_result(first_goal), rclcpp_action::ResultCode::CANCELED);
 }
 
-// A cancel and the next goal, which lists its joints in another order, arrive while update() works on the first goal.
-TEST_F(PassthroughTrajectoryControllerTest, PointsAreWrittenInTheJointOrderOfTheirGoal)
+// A cancel that arrives after the end of the trajectory, but before its result was reported, used to be accepted. The
+// client then never got a result.
+TEST_F(PassthroughTrajectoryControllerTest, CancelAfterTheSuccessIsRejected)
 {
-  const auto canceled_goal = send_goal(make_goal(1.0));
-  std::shared_ptr<Goal> new_goal;
+  const auto goal = send_goal();
+  receive_trajectory();
+  const auto timers = stop_timers();
+  ASSERT_FALSE(timers.empty());
+  set_transfer_state(TRANSFER_STATE_DONE);
   update();
-  set_transfer_state(TRANSFER_STATE_WAITING_FOR_POINT);
-  update_interrupted_by([&]() {
-    cancel(canceled_goal);
-    new_goal = send_goal(make_goal(2.0, true));
-  });
-  EXPECT_EQ(transfer_state(), TRANSFER_STATE_TRANSFERRING);
-  expect_point(1.0, 1);
+  EXPECT_EQ(cancel(goal), CancelResponse::ERROR_REJECTED);
 
+  for (const auto& timer : timers) {
+    timer->reset();
+  }
+  EXPECT_EQ(wait_for_result(goal), rclcpp_action::ResultCode::SUCCEEDED);
+}
+
+TEST_F(PassthroughTrajectoryControllerTest, CancelAfterTheAbortIsRejected)
+{
+  const auto goal = send_goal();
+  receive_trajectory();
+  const auto timers = stop_timers();
+  ASSERT_FALSE(timers.empty());
+  set_abort(1.0);
   update();
-  expect_executed_after_stop(new_goal);
-  expect_point(2.0, 3);
+  EXPECT_EQ(cancel(goal), CancelResponse::ERROR_REJECTED);
+
+  for (const auto& timer : timers) {
+    timer->reset();
+  }
+  expect_aborted(goal);
+}
+
+// The trajectory ends while the cancel callback runs. The client gets a result, and it matches the cancel response.
+TEST_F(PassthroughTrajectoryControllerTest, TrajectoryThatEndsDuringACancelReportsAResult)
+{
+  const auto goal = send_goal();
+  receive_trajectory();
+  set_transfer_state(TRANSFER_STATE_DONE);
+  int response = 0;
+  {
+    const LogHook hook("Cancelling active trajectory", [this]() { update(); });
+    response = cancel(goal);
+  }
+  EXPECT_EQ(wait_for_result(goal), response == CancelResponse::ERROR_NONE ? rclcpp_action::ResultCode::CANCELED :
+                                                                            rclcpp_action::ResultCode::SUCCEEDED);
 }
 
 // A transfer state that cannot be read does not say that the robot has stopped.

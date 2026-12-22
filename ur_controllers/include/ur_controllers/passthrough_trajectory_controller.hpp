@@ -48,6 +48,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <controller_interface/controller_interface.hpp>
@@ -65,9 +66,6 @@
 #include <control_msgs/action/follow_joint_trajectory.hpp>
 
 #include "ur_controllers/passthrough_trajectory_controller_parameters.hpp"
-
-// Forward declaration for unit-test friend (defined in test_passthrough_trajectory_controller.cpp).
-class PassthroughTrajectoryControllerTest;
 
 namespace ur_controllers
 {
@@ -116,23 +114,35 @@ public:
 private:
   using FollowJTrajAction = control_msgs::action::FollowJointTrajectory;
   using RealtimeGoalHandle = realtime_tools::RealtimeServerGoalHandle<FollowJTrajAction>;
-  using RealtimeGoalHandlePtr = std::shared_ptr<RealtimeGoalHandle>;
+
+  // A goal carries the joint order of its trajectory, so update() never sees one goal with the order of another.
+  struct ActiveGoal : RealtimeGoalHandle
+  {
+    ActiveGoal(std::shared_ptr<rclcpp_action::ServerGoalHandle<FollowJTrajAction>>& gh,
+               std::unordered_map<std::string, size_t> mapping)
+      : RealtimeGoalHandle(gh), joint_mapping(std::move(mapping))
+    {
+    }
+    const std::unordered_map<std::string, size_t> joint_mapping;
+  };
+  using RealtimeGoalHandlePtr = std::shared_ptr<ActiveGoal>;
   using RealtimeGoalHandleBuffer = realtime_tools::RealtimeThreadSafeBox<RealtimeGoalHandlePtr>;
 
   RealtimeGoalHandleBuffer rt_active_goal_;         ///< Currently active action goal, if any.
   rclcpp::TimerBase::SharedPtr goal_handle_timer_;  ///< Timer to frequently check on the running goal
   RealtimeGoalHandlePtr monitored_goal_;            ///< The goal goal_handle_timer_ reports on
-  realtime_tools::RealtimeThreadSafeBox<std::unordered_map<std::string, size_t>> joint_trajectory_mapping_;
 
   rclcpp::Duration action_monitor_period_ = rclcpp::Duration(50ms);
 
   /* Start an action server with an action called: /passthrough_trajectory_controller/forward_joint_trajectory. */
   void start_action_server(void);
 
-  // Makes room for a new goal. Called from update(), which then resets the hardware when that is done.
-  void release_goal(const RealtimeGoalHandlePtr& ended_goal);
+  // Called from update(). Ends the goal with a result and makes room for a new one, unless a cancel came first. Returns
+  // whether it did. If an action callback is using the goal at the moment, the next cycle checks the trajectory again.
+  bool end_goal(const RealtimeGoalHandlePtr& ended_goal, const std::shared_ptr<FollowJTrajAction::Result>& result,
+                const bool succeeded);
 
-  bool check_goal_tolerance();
+  bool check_goal_tolerance(const ActiveGoal& goal);
 
   // Get a mapping between the trajectory's joint order and the internal one
   std::unordered_map<std::string, size_t> create_joint_mapping(const std::vector<std::string>& joint_names) const;
@@ -175,7 +185,6 @@ private:
   // Only used by update(), since the action callbacks run in another thread
   RealtimeGoalHandlePtr started_goal_;  ///< The last goal that has been handed to the hardware interface
   size_t current_index_;                ///< Number of points of started_goal_ that have been sent
-  std::unordered_map<std::string, size_t> joint_mapping_;  ///< Joint order of started_goal_
   rclcpp::Duration active_trajectory_elapsed_time_ = rclcpp::Duration::from_nanoseconds(0);
   rclcpp::Duration max_trajectory_time_ = rclcpp::Duration::from_nanoseconds(0);
   double scaling_factor_;
@@ -189,9 +198,6 @@ private:
   std::optional<std::reference_wrapper<hardware_interface::LoanedCommandInterface>> time_from_start_command_interface_;
 
   rclcpp::Clock::SharedPtr clock_;
-
-  // Lets the unit tests interrupt update() with the action callbacks
-  friend class ::PassthroughTrajectoryControllerTest;
 };
 }  // namespace ur_controllers
 #endif  // UR_CONTROLLERS__PASSTHROUGH_TRAJECTORY_CONTROLLER_HPP_
