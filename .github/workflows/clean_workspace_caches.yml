@@ -19,6 +19,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         # Keys end with -<sha>-<run_id>-<run_attempt>. What comes before tells the builds of a run apart.
+        shell: bash
         run: |
           gh cache list --key ici-ws- --limit 1000 --json id,key,ref,createdAt --jq '
             group_by([.ref, (.key | sub("-[0-9a-f]{40}-[0-9]+-[0-9]+$"; ""))])
