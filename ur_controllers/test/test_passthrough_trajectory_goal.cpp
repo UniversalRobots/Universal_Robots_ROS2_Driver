@@ -137,6 +137,7 @@ TEST_F(PassthroughTrajectoryGoalTest, JointNamesHaveToMatchTheControlledJoints)
     { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_x" },
     { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_5" },
     { "gripper", "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6" },
+    { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6", "gripper" },
     { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6", "joint_1" },
   };
   for (const auto& names : wrong_names) {
