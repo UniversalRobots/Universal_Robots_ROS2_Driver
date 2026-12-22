@@ -32,6 +32,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
 #include <functional>
 #include <future>
 #include <map>
@@ -73,8 +75,13 @@ public:
     previous_handler_ = rcutils_logging_get_output_handler();
     rcutils_logging_set_output_handler([](const rcutils_log_location_t* location, int severity, const char* name,
                                           rcutils_time_point_value_t timestamp, const char* format, va_list* args) {
+      va_list args_copy;
+      va_copy(args_copy, *args);
+      char message[256];
+      std::vsnprintf(message, sizeof(message), format, args_copy);
+      va_end(args_copy);
       previous_handler_(location, severity, name, timestamp, format, args);
-      if (function_ && std::string(format).find(text_) != std::string::npos) {
+      if (function_ && std::string(message).find(text_) != std::string::npos) {
         std::exchange(function_, nullptr)();
       }
     });
@@ -529,6 +536,66 @@ TEST_F(PassthroughTrajectoryControllerTest, PositionThatIsNotANumberIsRejected)
   auto goal = make_goal();
   goal.trajectory.points[1].positions[2] = std::nan("");
   EXPECT_EQ(wait_for("the goal response", client_->async_send_goal(goal)), nullptr);
+}
+
+// A goal belongs to the activation that has accepted it. It used to stay without a result while the controller was off,
+// and the robot moved as soon as the controller was on again.
+TEST_F(PassthroughTrajectoryControllerTest, GoalAcceptedDuringADeactivationIsAborted)
+{
+  std::shared_ptr<Goal> goal;
+  {
+    const LogHook hook("Accepted new trajectory", [this]() { controller_.get_node()->deactivate(); });
+    goal = send_goal();
+  }
+  EXPECT_EQ(wait_for_result(goal), rclcpp_action::ResultCode::ABORTED);
+  EXPECT_EQ(goal->result.result->error_code, FollowJointTrajectory::Result::INVALID_GOAL);
+
+  ASSERT_EQ(controller_.get_node()->activate().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE);
+  EXPECT_EQ(receive_trajectory(), 0);
+  send_goal();
+  EXPECT_EQ(receive_trajectory(), 3);
+}
+
+TEST_F(PassthroughTrajectoryControllerTest, GoalAcceptedDuringARestartIsAborted)
+{
+  std::shared_ptr<Goal> goal;
+  {
+    const LogHook hook("Accepted new trajectory", [this]() {
+      controller_.get_node()->deactivate();
+      controller_.get_node()->activate();
+    });
+    goal = send_goal();
+  }
+  EXPECT_EQ(receive_trajectory(), 0);
+  EXPECT_EQ(wait_for_result(goal), rclcpp_action::ResultCode::ABORTED);
+}
+
+// The hardware interface holds the lock of the abort command, so on_deactivate() can't write it and fails.
+TEST_F(PassthroughTrajectoryControllerTest, GoalAcceptedDuringAFailedDeactivationIsAborted)
+{
+  std::shared_ptr<Goal> goal;
+  {
+    const LogHook hook("Accepted new trajectory", [this]() {
+      std::unique_lock<std::shared_mutex> lock(commands_.at("abort")->get_mutex());
+      std::async(std::launch::async, [this]() { controller_.get_node()->deactivate(); }).get();
+    });
+    goal = send_goal();
+  }
+  EXPECT_NE(controller_.get_node()->get_current_state().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE);
+  EXPECT_EQ(wait_for_result(goal), rclcpp_action::ResultCode::ABORTED);
+}
+
+// The controller is not inactive yet, but on_deactivate() will not run again for this goal.
+TEST_F(PassthroughTrajectoryControllerTest, GoalSentBeforeTheDeactivationHasEndedIsRejected)
+{
+  GoalHandle::SharedPtr handle;
+  controller_.get_node()->register_on_deactivate([&](const rclcpp_lifecycle::State& state) {
+    const auto success = controller_.on_deactivate(state);
+    handle = wait_for("the goal response", client_->async_send_goal(make_goal()));
+    return success;
+  });
+  controller_.get_node()->deactivate();
+  EXPECT_EQ(handle, nullptr);
 }
 
 int main(int argc, char* argv[])

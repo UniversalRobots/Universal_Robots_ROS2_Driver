@@ -300,6 +300,8 @@ controller_interface::CallbackReturn PassthroughTrajectoryController::on_activat
 
 controller_interface::CallbackReturn PassthroughTrajectoryController::on_deactivate(const rclcpp_lifecycle::State&)
 {
+  // First, so that a goal which is just being accepted is not started even if something below fails.
+  goal_admitted_ = false;
   if (!abort_command_interface_->get().set_value(1.0)) {
     RCLCPP_ERROR(get_node()->get_logger(), "Could not write to abort command interface.");
     return controller_interface::CallbackReturn::ERROR;
@@ -496,8 +498,11 @@ rclcpp_action::GoalResponse PassthroughTrajectoryController::goal_received_callb
     std::shared_ptr<const control_msgs::action::FollowJointTrajectory::Goal> goal)
 {
   RCLCPP_INFO(get_node()->get_logger(), "Received new trajectory.");
+  // From here on, on_deactivate() takes the admission back, so goal_accepted_callback() notices a switch-off that comes
+  // after the check below, even if the controller is running again by then.
+  goal_admitted_ = true;
   // Precondition: Running controller
-  if (get_lifecycle_state().id() == lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE) {
+  if (get_lifecycle_state().id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE) {
     RCLCPP_ERROR(get_node()->get_logger(), "Can't accept new trajectories. Controller is not running.");
     return rclcpp_action::GoalResponse::REJECT;
   }
@@ -754,11 +759,18 @@ void PassthroughTrajectoryController::goal_accepted_callback(
 
   RealtimeGoalHandlePtr rt_goal = std::make_shared<ActiveGoal>(goal_handle, std::move(map));
   rt_goal->execute();
-  if (!set_rt_goal_from_non_rt(rt_goal)) {
-    RCLCPP_ERROR(get_node()->get_logger(), "Failed to set active goal, aborting goal.");
+  bool started = false;
+  rt_active_goal_.set([&](RealtimeGoalHandlePtr& goal) {
+    if (goal_admitted_) {
+      goal = rt_goal;
+      started = true;
+    }
+  });
+  if (!started) {
+    RCLCPP_ERROR(get_node()->get_logger(), "The controller was deactivated while accepting the goal, aborting goal.");
     auto result = std::make_shared<control_msgs::action::FollowJointTrajectory::Result>();
     result->error_code = control_msgs::action::FollowJointTrajectory::Result::INVALID_GOAL;
-    result->error_string = "Failed to set active goal.";
+    result->error_string = "The controller was deactivated while accepting the goal.";
     goal_handle->abort(result);
     return;
   }
