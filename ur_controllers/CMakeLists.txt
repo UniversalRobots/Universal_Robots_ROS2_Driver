@@ -231,6 +231,13 @@ if(BUILD_TESTING)
     ${PROJECT_NAME}
     hardware_interface::hardware_interface
   )
+  ament_add_gmock(test_passthrough_trajectory_goal
+    test/test_passthrough_trajectory_goal.cpp
+  )
+  target_link_libraries(test_passthrough_trajectory_goal
+    ${PROJECT_NAME}
+    hardware_interface::hardware_interface
+  )
 endif()
 
 ament_package()
