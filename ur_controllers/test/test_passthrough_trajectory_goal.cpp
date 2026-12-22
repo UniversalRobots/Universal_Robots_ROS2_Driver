@@ -65,14 +65,16 @@ protected:
     std::vector<hardware_interface::LoanedCommandInterface> commands;
     for (const auto& name : controller_.command_interface_configuration().names) {
       const auto separator = name.find('/');
-      commands.emplace_back(std::make_shared<hardware_interface::CommandInterface>(name.substr(0, separator),
-                                                                                   name.substr(separator + 1)));
+      command_interfaces_.push_back(std::make_shared<hardware_interface::CommandInterface>(name.substr(0, separator),
+                                                                                           name.substr(separator + 1)));
+      commands.emplace_back(command_interfaces_.back(), []() {});
     }
     std::vector<hardware_interface::LoanedStateInterface> states;
     for (const auto& name : controller_.state_interface_configuration().names) {
       const auto separator = name.find('/');
-      states.emplace_back(hardware_interface::StateInterface::ConstSharedPtr(
-          std::make_shared<hardware_interface::StateInterface>(name.substr(0, separator), name.substr(separator + 1))));
+      state_interfaces_.push_back(
+          std::make_shared<hardware_interface::StateInterface>(name.substr(0, separator), name.substr(separator + 1)));
+      states.emplace_back(state_interfaces_.back());
     }
     controller_.assign_interfaces(std::move(commands), std::move(states));
     ASSERT_EQ(controller_.get_node()->activate().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE);
@@ -104,6 +106,9 @@ protected:
 
   const std::vector<std::string> JOINTS{ "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6" };
 
+  // Declared before controller_, so they outlive it
+  std::vector<hardware_interface::CommandInterface::SharedPtr> command_interfaces_;
+  std::vector<hardware_interface::StateInterface::SharedPtr> state_interfaces_;
   ur_controllers::PassthroughTrajectoryController controller_;
   rclcpp::Node::SharedPtr client_node_;
   rclcpp_action::Client<FollowJointTrajectory>::SharedPtr client_;
