@@ -504,6 +504,11 @@ rclcpp_action::GoalResponse PassthroughTrajectoryController::goal_received_callb
     return rclcpp_action::GoalResponse::REJECT;
   }
 
+  if (goal->trajectory.points.empty()) {
+    RCLCPP_ERROR(get_node()->get_logger(), "Can't accept new trajectory. It has no points.");
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+
   // Check that all parts of the trajectory are valid.
   if (!check_goal_positions(goal)) {
     RCLCPP_ERROR(get_node()->get_logger(), "Trajectory rejected");
