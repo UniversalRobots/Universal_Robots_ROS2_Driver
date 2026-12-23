@@ -126,7 +126,7 @@ protected:
           std::make_shared<hardware_interface::CommandInterface>(name.substr(0, separator), name.substr(separator + 1));
       ASSERT_TRUE(interface->set_value(0.0));
       commands_[interface->get_interface_name()] = interface;
-      loaned_commands.emplace_back(interface);
+      loaned_commands.emplace_back(interface, nullptr);
     }
     std::vector<hardware_interface::LoanedStateInterface> loaned_states;
     for (const auto& name : controller_.state_interface_configuration().names) {
@@ -134,6 +134,7 @@ protected:
       const auto interface =
           std::make_shared<hardware_interface::StateInterface>(name.substr(0, separator), name.substr(separator + 1));
       ASSERT_TRUE(interface->set_value(1.0));
+      states_.push_back(interface);
       loaned_states.emplace_back(hardware_interface::StateInterface::ConstSharedPtr(interface));
     }
     controller_.assign_interfaces(std::move(loaned_commands), std::move(loaned_states));
@@ -330,6 +331,8 @@ protected:
 
   ur_controllers::PassthroughTrajectoryController controller_;
   std::map<std::string, hardware_interface::CommandInterface::SharedPtr> commands_;
+  // Jazzy's loaned interfaces only hold a reference, so the interfaces must outlive the controller's use.
+  std::vector<hardware_interface::StateInterface::SharedPtr> states_;
   rclcpp::Node::SharedPtr client_node_;
   rclcpp_action::Client<FollowJointTrajectory>::SharedPtr client_;
   rclcpp::executors::SingleThreadedExecutor executor_;
