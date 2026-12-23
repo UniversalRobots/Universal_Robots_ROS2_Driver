@@ -399,6 +399,15 @@ rclcpp_action::GoalResponse PassthroughTrajectoryController::goal_received_callb
     return rclcpp_action::GoalResponse::REJECT;
   }
 
+  // The values of a point are matched to the joints by the order of the names.
+  const auto& names = goal->trajectory.joint_names;
+  const auto& joints = passthrough_params_.joints;
+  if (!std::is_permutation(names.begin(), names.end(), joints.begin(), joints.end())) {
+    RCLCPP_ERROR(get_node()->get_logger(), "Can't accept new trajectory. It has to name every joint of this controller "
+                                           "exactly once and no other joint.");
+    return rclcpp_action::GoalResponse::REJECT;
+  }
+
   // Check that all parts of the trajectory are valid.
   if (!check_goal_positions(goal)) {
     RCLCPP_ERROR(get_node()->get_logger(), "Trajectory rejected");
