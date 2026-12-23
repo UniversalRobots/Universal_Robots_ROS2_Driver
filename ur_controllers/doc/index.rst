@@ -214,6 +214,10 @@ Action interface / usage
 To use this controller, publish a goal to the ``~/follow_joint_trajectory`` action interface
 similar to the `joint_trajectory_controller <https://control.ros.org/master/doc/ros2_controllers/joint_trajectory_controller/doc/userdoc.html>`_.
 
+The trajectory's ``joint_names`` have to contain every joint of the controller exactly once and no
+other joint. Goals with any other list of names will be rejected. The names can be in any order, but
+the values of each point have to be in the same order as the names.
+
 Currently, the controller doesn't support replacing a running trajectory action. While a trajectory
 is being executed, goals will be rejected until the action has finished. If you want to replace it,
 first cancel the running action and then send a new one.
