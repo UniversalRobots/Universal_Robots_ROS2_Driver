@@ -159,6 +159,11 @@ hardware_interface::HardwareInfo BuildTestHardwareInfo()
   gpio_states.push_back("program_running");
   make_gpio("gpio", gpio_cmds, gpio_states);
 
+  make_gpio("robot_mode_data", {},
+            { "timestamp", "is_robot_connected", "is_real_robot_enabled", "is_power_on_robot", "is_emergency_stopped",
+              "is_protective_stopped", "is_program_running", "is_program_paused", "robot_mode", "control_mode",
+              "target_speed_fraction", "speed_scaling", "target_speed_fraction_limit" });
+
   make_gpio("payload",
             { "mass", "cog.x", "cog.y", "cog.z", "inertia.ixx", "inertia.iyy", "inertia.izz", "inertia.ixy",
               "inertia.ixz", "inertia.iyz", "transition_time", "payload_async_success" },
@@ -337,6 +342,12 @@ TEST_F(URHardwareInterfaceExportTest, ExportsExpectedStateInterfaces)
        { "tool_output_voltage", "tool_flange_type", "tool_output_voltage_2", "tool_output_current_2", "robot_mode",
          "safety_mode", "tool_mode", "tool_output_current", "tool_temperature", "program_running" }) {
     expected_names.push_back(std::string(kTfPrefix) + "gpio/" + name);
+  }
+  for (const char* name :
+       { "timestamp", "is_robot_connected", "is_real_robot_enabled", "is_power_on_robot", "is_emergency_stopped",
+         "is_protective_stopped", "is_program_running", "is_program_paused", "robot_mode", "control_mode",
+         "target_speed_fraction", "speed_scaling", "target_speed_fraction_limit" }) {
+    expected_names.push_back(std::string(kTfPrefix) + "robot_mode_data/" + name);
   }
   expected_names.push_back(std::string(kTfPrefix) + "system_interface/initialized");
   for (const char* name : { "position.x", "position.y", "position.z", "orientation.x", "orientation.y", "orientation.z",
