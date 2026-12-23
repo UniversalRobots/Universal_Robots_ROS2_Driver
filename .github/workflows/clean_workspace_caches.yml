@@ -1,0 +1,31 @@
+name: Clean up built workspace caches
+# Integration test jobs restore the workspace their build job cached, so a run deletes it once its tests passed.
+# The caches of failed runs and of pull requests from forks stay. Only the latest run of a pull request or branch can
+# still be re-run, so this keeps only its caches.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * *'
+
+permissions:
+  actions: write
+
+jobs:
+  clean:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Delete all but the latest built workspace of each build per pull request and branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # Keys end with -<sha>-<run_id>-<run_attempt>. What comes before tells the builds of a run apart.
+        shell: bash
+        run: |
+          gh cache list --key ici-ws- --limit 1000 --json id,key,ref,createdAt --jq '
+            group_by([.ref, (.key | sub("-[0-9a-f]{40}-[0-9]+-[0-9]+$"; ""))])
+            | map(sort_by(.createdAt) | .[:-1][])
+            | .[] | "\(.id) \(.ref) \(.key)"' |
+          while read -r id ref key; do
+            echo "Deleting ${key} (${ref})"
+            gh cache delete "${id}"
+          done
