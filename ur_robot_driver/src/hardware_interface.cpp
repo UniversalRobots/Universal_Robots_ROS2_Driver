@@ -1058,13 +1058,8 @@ hardware_interface::return_type URPositionHardwareInterface::read(const rclcpp::
 hardware_interface::return_type URPositionHardwareInterface::write(const rclcpp::Time& time,
                                                                    const rclcpp::Duration& period)
 {
-<<<<<<< HEAD
-=======
-  pull_command_mirrors(command_mirrors_, false);
-
   handle_trajectory_result();
 
->>>>>>> b3dcab2 (Passthrough controller: let a canceled trajectory stop before the next one starts (#2132))
   // If there is no interpreting program running on the robot, we do not want to send anything.
   // TODO(anyone): We would still like to disable the controllers requiring a writable interface. In ROS1
   // this was done externally using the controller_stopper.
@@ -1942,13 +1937,9 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
 
 void URPositionHardwareInterface::trajectory_done_callback(urcl::control::TrajectoryResult result)
 {
-  if (result == urcl::control::TrajectoryResult::TRAJECTORY_RESULT_FAILURE) {
-    passthrough_trajectory_abort_ = 1.0;
-  } else {
-    passthrough_trajectory_abort_ = 0.0;
-  }
-  passthrough_trajectory_transfer_state_ = 5.0;
-  return;
+  // The passthrough members are read and written by the controller in the control loop. Writing them here would race
+  // with that, so write() applies the result.
+  trajectory_result_ = static_cast<int>(result);
 }
 
 bool URPositionHardwareInterface::is_valid_joint_information(std::vector<std::array<double, 6>> data)

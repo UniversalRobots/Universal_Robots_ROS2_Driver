@@ -372,8 +372,6 @@ protected:
   std::vector<std::array<double, 6>> trajectory_joint_velocities_;
   std::vector<std::array<double, 6>> trajectory_joint_accelerations_;
   std::vector<double> trajectory_times_;
-<<<<<<< HEAD
-=======
   // Progress of check_passthrough_trajectory_controller()
   double last_point_time_ = 0.0;
   size_t point_index_received_ = 0;
@@ -384,7 +382,6 @@ protected:
   // Latest result from trajectory_done_callback(), applied in write()
   static constexpr int NO_TRAJECTORY_RESULT = -1;
   std::atomic<int> trajectory_result_{ NO_TRAJECTORY_RESULT };
->>>>>>> b3dcab2 (Passthrough controller: let a canceled trajectory stop before the next one starts (#2132))
 
   PausingState pausing_state_;
   double pausing_ramp_up_increment_;
