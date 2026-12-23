@@ -364,8 +364,6 @@ protected:
   std::vector<std::array<double, 6>> trajectory_joint_velocities_;
   std::vector<std::array<double, 6>> trajectory_joint_accelerations_;
   std::vector<double> trajectory_times_;
-<<<<<<< HEAD
-=======
   // Progress of check_passthrough_trajectory_controller()
   double last_point_time_ = 0.0;
   size_t point_index_received_ = 0;
@@ -373,10 +371,12 @@ protected:
   bool trajectory_started_ = false;
   // Number of write cycles since a cancel was sent that the robot has not answered, yet. 0 if there is none.
   size_t passthrough_cancel_cycles_ = 0;
+  // Write cycles to wait for that answer before the cancel is sent again: 5 seconds. Humble has no
+  // HardwareInfo::rw_rate, so this is set from the robot's control frequency once the driver is created.
+  size_t passthrough_cancel_timeout_cycles_ = 5 * 500;
   // Latest result from trajectory_done_callback(), applied in write()
   static constexpr int NO_TRAJECTORY_RESULT = -1;
   std::atomic<int> trajectory_result_{ NO_TRAJECTORY_RESULT };
->>>>>>> b3dcab2 (Passthrough controller: let a canceled trajectory stop before the next one starts (#2132))
 
   PausingState pausing_state_;
   double pausing_ramp_up_increment_;

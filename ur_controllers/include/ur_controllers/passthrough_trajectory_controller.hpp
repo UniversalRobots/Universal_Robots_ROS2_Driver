@@ -53,6 +53,7 @@
 
 #include <controller_interface/controller_interface.hpp>
 #include <realtime_tools/realtime_buffer.hpp>
+#include <realtime_tools/realtime_box_best_effort.hpp>
 #include <realtime_tools/realtime_server_goal_handle.hpp>
 #include <rclcpp_action/server.hpp>
 #include <rclcpp_action/create_server.hpp>
@@ -114,14 +115,6 @@ public:
 private:
   using FollowJTrajAction = control_msgs::action::FollowJointTrajectory;
   using RealtimeGoalHandle = realtime_tools::RealtimeServerGoalHandle<FollowJTrajAction>;
-<<<<<<< HEAD
-  using RealtimeGoalHandlePtr = std::shared_ptr<RealtimeGoalHandle>;
-  using RealtimeGoalHandleBuffer = realtime_tools::RealtimeBuffer<RealtimeGoalHandlePtr>;
-
-  RealtimeGoalHandleBuffer rt_active_goal_;         ///< Currently active action goal, if any.
-  rclcpp::TimerBase::SharedPtr goal_handle_timer_;  ///< Timer to frequently check on the running goal
-  realtime_tools::RealtimeBuffer<std::unordered_map<std::string, size_t>> joint_trajectory_mapping_;
-=======
 
   // A goal carries the joint order of its trajectory, so update() never sees one goal with the order of another.
   struct ActiveGoal : RealtimeGoalHandle
@@ -134,12 +127,11 @@ private:
     const std::unordered_map<std::string, size_t> joint_mapping;
   };
   using RealtimeGoalHandlePtr = std::shared_ptr<ActiveGoal>;
-  using RealtimeGoalHandleBuffer = realtime_tools::RealtimeThreadSafeBox<RealtimeGoalHandlePtr>;
+  using RealtimeGoalHandleBuffer = realtime_tools::RealtimeBoxBestEffort<RealtimeGoalHandlePtr>;
 
   RealtimeGoalHandleBuffer rt_active_goal_;         ///< Currently active action goal, if any.
   rclcpp::TimerBase::SharedPtr goal_handle_timer_;  ///< Timer to frequently check on the running goal
   RealtimeGoalHandlePtr monitored_goal_;            ///< The goal goal_handle_timer_ reports on
->>>>>>> b3dcab2 (Passthrough controller: let a canceled trajectory stop before the next one starts (#2132))
 
   rclcpp::Duration action_monitor_period_ = rclcpp::Duration(50ms);
 

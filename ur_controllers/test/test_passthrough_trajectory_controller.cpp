@@ -45,7 +45,6 @@
 
 #include "action_msgs/srv/cancel_goal.hpp"
 #include "control_msgs/action/follow_joint_trajectory.hpp"
-#include "controller_interface/controller_interface_params.hpp"
 #include "hardware_interface/loaned_command_interface.hpp"
 #include "hardware_interface/loaned_state_interface.hpp"
 #include "lifecycle_msgs/msg/state.hpp"
@@ -109,32 +108,38 @@ protected:
 
   void SetUp() override
   {
-    controller_interface::ControllerInterfaceParams params;
-    params.controller_name = "passthrough_trajectory_controller_test";
-    params.update_rate = 500;
-    params.controller_manager_update_rate = 500;
-    params.node_options = controller_.define_custom_node_options();
-    params.node_options.parameter_overrides(
-        { { "joints", JOINTS }, { "state_interfaces", std::vector<std::string>{ "position" } } });
-    ASSERT_EQ(controller_.init(params), controller_interface::return_type::OK);
+    rclcpp::NodeOptions options;
+    options.allow_undeclared_parameters(true);
+    options.automatically_declare_parameters_from_overrides(true);
+    options.parameter_overrides({ { "joints", JOINTS },
+                                  { "state_interfaces", std::vector<std::string>{ "position" } },
+                                  { "update_rate", 500 } });
+    ASSERT_EQ(controller_.init("passthrough_trajectory_controller_test", "", options),
+              controller_interface::return_type::OK);
     ASSERT_EQ(controller_.configure().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE);
 
+    // On Humble, the interfaces point to values and the loaned interfaces refer to the interfaces, so the test owns
+    // both. The vectors are sized up front, since a reallocation would leave those references dangling.
+    const auto command_names = controller_.command_interface_configuration().names;
+    const auto state_names = controller_.state_interface_configuration().names;
+    command_values_.assign(command_names.size(), 0.0);
+    state_values_.assign(state_names.size(), 1.0);
+    command_interfaces_.reserve(command_names.size());
+    state_interfaces_.reserve(state_names.size());
     std::vector<hardware_interface::LoanedCommandInterface> loaned_commands;
-    for (const auto& name : controller_.command_interface_configuration().names) {
-      const auto separator = name.find('/');
-      const auto interface =
-          std::make_shared<hardware_interface::CommandInterface>(name.substr(0, separator), name.substr(separator + 1));
-      ASSERT_TRUE(interface->set_value(0.0));
-      commands_[interface->get_interface_name()] = interface;
-      loaned_commands.emplace_back(interface);
+    for (size_t i = 0; i < command_names.size(); ++i) {
+      const auto separator = command_names[i].find('/');
+      command_interfaces_.emplace_back(command_names[i].substr(0, separator), command_names[i].substr(separator + 1),
+                                       &command_values_[i]);
+      commands_[command_interfaces_.back().get_interface_name()] = &command_values_[i];
+      loaned_commands.emplace_back(command_interfaces_.back());
     }
     std::vector<hardware_interface::LoanedStateInterface> loaned_states;
-    for (const auto& name : controller_.state_interface_configuration().names) {
-      const auto separator = name.find('/');
-      const auto interface =
-          std::make_shared<hardware_interface::StateInterface>(name.substr(0, separator), name.substr(separator + 1));
-      ASSERT_TRUE(interface->set_value(1.0));
-      loaned_states.emplace_back(hardware_interface::StateInterface::ConstSharedPtr(interface));
+    for (size_t i = 0; i < state_names.size(); ++i) {
+      const auto separator = state_names[i].find('/');
+      state_interfaces_.emplace_back(state_names[i].substr(0, separator), state_names[i].substr(separator + 1),
+                                     &state_values_[i]);
+      loaned_states.emplace_back(state_interfaces_.back());
     }
     controller_.assign_interfaces(std::move(loaned_commands), std::move(loaned_states));
     ASSERT_EQ(controller_.get_node()->activate().id(), lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE);
@@ -206,8 +211,7 @@ protected:
   void expect_point(const double base, const int point)
   {
     for (size_t j = 0; j < JOINTS.size(); ++j) {
-      EXPECT_DOUBLE_EQ(commands_.at("setpoint_positions_" + std::to_string(j))->get_optional().value(),
-                       position(base, point, j));
+      EXPECT_DOUBLE_EQ(*commands_.at("setpoint_positions_" + std::to_string(j)), position(base, point, j));
     }
   }
 
@@ -306,30 +310,35 @@ protected:
 
   double transfer_state() const
   {
-    return commands_.at("transfer_state")->get_optional().value();
+    return *commands_.at("transfer_state");
   }
 
   void set_transfer_state(const double state)
   {
-    ASSERT_TRUE(commands_.at("transfer_state")->set_value(state));
+    *commands_.at("transfer_state") = state;
   }
 
   double abort() const
   {
-    return commands_.at("abort")->get_optional().value();
+    return *commands_.at("abort");
   }
 
   void set_abort(const double abort)
   {
-    ASSERT_TRUE(commands_.at("abort")->set_value(abort));
+    *commands_.at("abort") = abort;
   }
 
   inline static const std::vector<std::string> JOINTS{
     "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6"
   };
 
+  // Declared before controller_, so they outlive it
+  std::vector<double> command_values_;
+  std::vector<double> state_values_;
+  std::vector<hardware_interface::CommandInterface> command_interfaces_;
+  std::vector<hardware_interface::StateInterface> state_interfaces_;
+  std::map<std::string, double*> commands_;  ///< By interface name
   ur_controllers::PassthroughTrajectoryController controller_;
-  std::map<std::string, hardware_interface::CommandInterface::SharedPtr> commands_;
   rclcpp::Node::SharedPtr client_node_;
   rclcpp_action::Client<FollowJointTrajectory>::SharedPtr client_;
   rclcpp::executors::SingleThreadedExecutor executor_;

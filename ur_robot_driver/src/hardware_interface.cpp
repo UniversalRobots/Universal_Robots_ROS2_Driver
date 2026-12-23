@@ -781,6 +781,7 @@ URPositionHardwareInterface::on_configure(const rclcpp_lifecycle::State& previou
     driver_config.handle_program_state =
         std::bind(&URPositionHardwareInterface::handleRobotProgramState, this, std::placeholders::_1);
     ur_driver_ = std::make_unique<urcl::UrDriver>(driver_config);
+    passthrough_cancel_timeout_cycles_ = 5 * ur_driver_->getControlFrequency();
     configureToolConnectorT2();
     if (startup_tool_voltage_t2_.has_value() && !tool_t2_supported_) {
       throw std::runtime_error("tool_voltage_t2 is set, but connector T2 is not available on this robot. It requires "
@@ -1080,13 +1081,8 @@ hardware_interface::return_type URPositionHardwareInterface::read(const rclcpp::
 hardware_interface::return_type URPositionHardwareInterface::write(const rclcpp::Time& time,
                                                                    const rclcpp::Duration& period)
 {
-<<<<<<< HEAD
-=======
-  pull_command_mirrors(command_mirrors_, false);
-
   handle_trajectory_result();
 
->>>>>>> b3dcab2 (Passthrough controller: let a canceled trajectory stop before the next one starts (#2132))
   // If there is no interpreting program running on the robot, we do not want to send anything.
   // TODO(anyone): We would still like to disable the controllers requiring a writable interface. In ROS1
   // this was done externally using the controller_stopper.
@@ -1832,7 +1828,7 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
       passthrough_trajectory_transfer_state_ != 5.0) {
     // The robot answers every cancel it receives and a surplus answer would end the next trajectory. Therefore, send it
     // once, and again only if there is no answer for 5 seconds.
-    if (passthrough_cancel_cycles_ == 0 || passthrough_cancel_cycles_ >= 5 * info_.rw_rate) {
+    if (passthrough_cancel_cycles_ == 0 || passthrough_cancel_cycles_ >= passthrough_cancel_timeout_cycles_) {
       passthrough_cancel_cycles_ =
           send_trajectory_control(urcl::control::TrajectoryControlMessage::TRAJECTORY_CANCEL, 0) ? 1 : 0;
     } else {
@@ -1939,13 +1935,9 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
 
 void URPositionHardwareInterface::trajectory_done_callback(urcl::control::TrajectoryResult result)
 {
-  if (result == urcl::control::TrajectoryResult::TRAJECTORY_RESULT_FAILURE) {
-    passthrough_trajectory_abort_ = 1.0;
-  } else {
-    passthrough_trajectory_abort_ = 0.0;
-  }
-  passthrough_trajectory_transfer_state_ = 5.0;
-  return;
+  // The passthrough members are read and written by the controller in the control loop. Writing them here would race
+  // with that, so write() applies the result.
+  trajectory_result_ = static_cast<int>(result);
 }
 
 bool URPositionHardwareInterface::is_valid_joint_information(std::vector<std::array<double, 6>> data)

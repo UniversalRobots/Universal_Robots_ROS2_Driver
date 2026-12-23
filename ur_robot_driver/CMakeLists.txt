@@ -284,7 +284,6 @@ if(BUILD_TESTING)
   )
   target_include_directories(test_passthrough_trajectory_cancel PRIVATE
     include
-    ${motion_primitives_controllers_INCLUDE_DIRS}
   )
 
   ament_add_gmock(test_robot_state_helper

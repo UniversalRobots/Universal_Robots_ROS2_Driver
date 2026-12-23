@@ -58,7 +58,7 @@ public:
 
   TrajectoryCancelHw()
   {
-    info_.rw_rate = RATE;
+    passthrough_cancel_timeout_cycles_ = 5 * RATE;
     passthrough_trajectory_transfer_state_ = IN_MOTION;
     passthrough_trajectory_abort_ = 0.0;
     passthrough_trajectory_size_ = 0.0;
