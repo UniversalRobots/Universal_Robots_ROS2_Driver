@@ -123,6 +123,33 @@ TEST_F(PassthroughTrajectoryGoalTest, TrajectoryWithoutPointsIsRejected)
   EXPECT_TRUE(is_accepted(goal));
 }
 
+// Points carry no names, so a wrong name list would send a joint to the target of another one.
+TEST_F(PassthroughTrajectoryGoalTest, JointNamesHaveToMatchTheControlledJoints)
+{
+  FollowJointTrajectory::Goal goal;
+  goal.trajectory.points.resize(1);
+  goal.trajectory.points[0].positions.assign(JOINTS.size(), 0.1);
+  goal.trajectory.points[0].time_from_start.sec = 1;
+
+  const std::vector<std::vector<std::string>> wrong_names{
+    {},
+    { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5" },
+    { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_x" },
+    { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_5" },
+    { "gripper", "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6" },
+    { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6", "gripper" },
+    { "joint_1", "joint_2", "joint_3", "joint_4", "joint_5", "joint_6", "joint_1" },
+  };
+  for (const auto& names : wrong_names) {
+    goal.trajectory.joint_names = names;
+    EXPECT_FALSE(is_accepted(goal)) << ::testing::PrintToString(names);
+  }
+
+  // The order is up to the client.
+  goal.trajectory.joint_names = { "joint_6", "joint_1", "joint_5", "joint_2", "joint_4", "joint_3" };
+  EXPECT_TRUE(is_accepted(goal));
+}
+
 int main(int argc, char* argv[])
 {
   ::testing::InitGoogleTest(&argc, argv);
