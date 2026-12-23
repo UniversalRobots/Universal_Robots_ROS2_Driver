@@ -241,6 +241,17 @@ if(BUILD_TESTING)
   )
   target_include_directories(test_tool_contact_request PRIVATE include)
 
+  ament_add_gmock(test_passthrough_trajectory_cancel
+    test/test_passthrough_trajectory_cancel.cpp
+  )
+  target_link_libraries(test_passthrough_trajectory_cancel
+    ur_robot_driver_plugin
+  )
+  target_include_directories(test_passthrough_trajectory_cancel PRIVATE
+    include
+    ${motion_primitives_controllers_INCLUDE_DIRS}
+  )
+
   ament_add_gmock(test_robot_state_helper
     test/test_robot_state_helper.cpp
   )
