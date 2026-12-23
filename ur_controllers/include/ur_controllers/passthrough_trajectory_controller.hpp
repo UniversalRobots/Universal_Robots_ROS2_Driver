@@ -43,6 +43,7 @@
 
 #include <stdint.h>
 
+#include <atomic>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -129,6 +130,7 @@ private:
   using RealtimeGoalHandleBuffer = realtime_tools::RealtimeThreadSafeBox<RealtimeGoalHandlePtr>;
 
   RealtimeGoalHandleBuffer rt_active_goal_;         ///< Currently active action goal, if any.
+  std::atomic<bool> goal_admitted_ = false;         ///< Whether an accepted goal may start. Reset by on_deactivate()
   rclcpp::TimerBase::SharedPtr goal_handle_timer_;  ///< Timer to frequently check on the running goal
   RealtimeGoalHandlePtr monitored_goal_;            ///< The goal goal_handle_timer_ reports on
 
