@@ -725,6 +725,21 @@ URPositionHardwareInterface::on_configure(const rclcpp_lifecycle::State& previou
   use_currents_as_efforts_ = ((info_.hardware_parameters["use_currents_as_efforts"] == "true") ||
                               (info_.hardware_parameters["use_currents_as_efforts"] == "True"));
 
+  // Sensor that provides the wrench in actual_TCP_force on e-Series robots. "internal" is the built in
+  // wrist sensor, "external" is a sensor set up with ft_rtde_input_enable(), e.g. through a URCap.
+  const auto ft_sensor_source_it = info_.hardware_parameters.find("ft_sensor_source");
+  const std::string ft_sensor_source_parameter =
+      ft_sensor_source_it == info_.hardware_parameters.end() ? "" : ft_sensor_source_it->second;
+  const auto ft_sensor_source = parseFtSensorSource(ft_sensor_source_parameter);
+  if (!ft_sensor_source) {
+    RCLCPP_FATAL_STREAM(rclcpp::get_logger("URPositionHardwareInterface"),
+                        "Invalid value '" << ft_sensor_source_parameter
+                                          << "' for parameter 'ft_sensor_source'. Valid values are 'internal' and "
+                                             "'external'.");
+    return hardware_interface::CallbackReturn::ERROR;
+  }
+  ft_sensor_source_ = *ft_sensor_source;
+
   // The ip address of the host the driver runs on
   std::string reverse_ip = info_.hardware_parameters["reverse_ip"];
   if (reverse_ip == "0.0.0.0") {
@@ -1605,22 +1620,30 @@ void URPositionHardwareInterface::updateNonDoubleValues()
 
 void URPositionHardwareInterface::transformForceTorque()
 {
-  KDL::Wrench ft(
-      KDL::Vector(urcl_ft_sensor_measurements_[0], urcl_ft_sensor_measurements_[1], urcl_ft_sensor_measurements_[2]),
-      KDL::Vector(urcl_ft_sensor_measurements_[3], urcl_ft_sensor_measurements_[4], urcl_ft_sensor_measurements_[5]));
-  if (ur_driver_->getVersion().major >= 5)  // e-Series
-  {
-    // Setup necessary frames
-    KDL::Vector vec = KDL::Vector(tcp_offset_[3], tcp_offset_[4], tcp_offset_[5]);
-    double angle = vec.Normalize();
-    KDL::Rotation rotation = KDL::Rotation::Rot(vec, angle);
-    KDL::Frame flange_to_tcp = KDL::Frame(rotation, KDL::Vector(tcp_offset_[0], tcp_offset_[1], tcp_offset_[2]));
+  urcl_ft_sensor_measurements_ = transformForceTorque(urcl_ft_sensor_measurements_, tcp_offset_, urcl_target_tcp_pose_,
+                                                      ur_driver_->getVersion().major >= 5, ft_sensor_source_);
+}
 
-    vec = KDL::Vector(urcl_target_tcp_pose_[3], urcl_target_tcp_pose_[4], urcl_target_tcp_pose_[5]);
+urcl::vector6d_t URPositionHardwareInterface::transformForceTorque(const urcl::vector6d_t& ft_measurement,
+                                                                   const urcl::vector6d_t& tcp_offset,
+                                                                   const urcl::vector6d_t& tcp_pose,
+                                                                   const bool e_series, const FtSensorSource source)
+{
+  KDL::Wrench ft(KDL::Vector(ft_measurement[0], ft_measurement[1], ft_measurement[2]),
+                 KDL::Vector(ft_measurement[3], ft_measurement[4], ft_measurement[5]));
+
+  KDL::Vector vec = KDL::Vector(tcp_pose[3], tcp_pose[4], tcp_pose[5]);
+  double angle = vec.Normalize();
+  const KDL::Rotation base_to_tcp_rot = KDL::Rotation::Rot(vec, angle);
+
+  if (e_series && source == FtSensorSource::INTERNAL) {
+    // Setup necessary frames
+    vec = KDL::Vector(tcp_offset[3], tcp_offset[4], tcp_offset[5]);
     angle = vec.Normalize();
-    rotation = KDL::Rotation::Rot(vec, angle);
-    KDL::Frame base_to_tcp =
-        KDL::Frame(rotation, KDL::Vector(urcl_target_tcp_pose_[0], urcl_target_tcp_pose_[1], urcl_target_tcp_pose_[2]));
+    KDL::Rotation rotation = KDL::Rotation::Rot(vec, angle);
+    KDL::Frame flange_to_tcp = KDL::Frame(rotation, KDL::Vector(tcp_offset[0], tcp_offset[1], tcp_offset[2]));
+
+    KDL::Frame base_to_tcp = KDL::Frame(base_to_tcp_rot, KDL::Vector(tcp_pose[0], tcp_pose[1], tcp_pose[2]));
     // Calculate transformation from base to flange, see calculation details below
     // `base_to_tcp = base_to_flange*flange_to_tcp -> base_to_flange = base_to_tcp * inv(flange_to_tcp)`
     KDL::Frame base_to_flange = base_to_tcp * flange_to_tcp.Inverse();
@@ -1629,15 +1652,23 @@ void URPositionHardwareInterface::transformForceTorque()
 
     // Transform the wrench to the tcp frame
     ft = flange_to_tcp.Inverse() * ft;
-  } else {  // CB3
-    KDL::Vector vec = KDL::Vector(urcl_target_tcp_pose_[3], urcl_target_tcp_pose_[4], urcl_target_tcp_pose_[5]);
-    double angle = vec.Normalize();
-    KDL::Rotation base_to_tcp_rot = KDL::Rotation::Rot(vec, angle);
-
-    // rotate f/t sensor output back to the tcp frame
+  } else {
+    // CB3, or an external sensor on e-Series: the wrench is already given at the tcp, so it only
+    // has to be rotated back to the tcp frame
     ft = base_to_tcp_rot.Inverse() * ft;
   }
-  urcl_ft_sensor_measurements_ = { ft[0], ft[1], ft[2], ft[3], ft[4], ft[5] };
+  return { ft[0], ft[1], ft[2], ft[3], ft[4], ft[5] };
+}
+
+std::optional<FtSensorSource> URPositionHardwareInterface::parseFtSensorSource(const std::string& value)
+{
+  if (value.empty() || value == "internal") {
+    return FtSensorSource::INTERNAL;
+  }
+  if (value == "external") {
+    return FtSensorSource::EXTERNAL;
+  }
+  return std::nullopt;
 }
 
 void URPositionHardwareInterface::extractToolPose()

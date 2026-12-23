@@ -35,6 +35,7 @@
   <xacro:arg name="trajectory_port" default="50003"/>
   <xacro:arg name="verify_robot_model" default="true" />
   <xacro:arg name="use_currents_as_efforts" default="false"/>
+  <xacro:arg name="ft_sensor_source" default="internal"/>
 
   <xacro:arg name="blocking_read" default="false" />
 
@@ -113,6 +114,7 @@
     ur_type="$(arg ur_type)"
     verify_robot_model="$(arg verify_robot_model)"
     use_currents_as_efforts="$(arg use_currents_as_efforts)"
+    ft_sensor_source="$(arg ft_sensor_source)"
     non_blocking_read="${not blocking_read}"
   />
 
