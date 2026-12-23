@@ -77,14 +77,20 @@ jobs:
         run: |
           mkdir -p /tmp/ur_test_artifacts /tmp/ursim_urcaps
           chmod 777 /tmp/ur_test_artifacts /tmp/ursim_urcaps
-      - name: Cache ccache
-        uses: actions/cache@v6
+      - name: Restore ccache
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ccache-${{ env.CACHE_PREFIX }}-${{ github.sha }}-${{ github.run_id }}
           restore-keys: |
             ccache-${{ env.CACHE_PREFIX }}-${{ github.sha }}
             ccache-${{ env.CACHE_PREFIX }}
+      - name: Limit ccache size
+        # Every build starts from the previous cache, so without a limit the cache keeps the objects of all earlier
+        # builds. ccache reads this file from its cache directory, also inside the industrial_ci container.
+        run: |
+          mkdir -p "${CCACHE_DIR}"
+          echo "max_size = 250M" > "${CCACHE_DIR}/ccache.conf"
       - name: Set workspace cache key
         id: workspace_cache_key
         run: echo "key=ici-ws-${{ env.CACHE_PREFIX }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
@@ -133,8 +139,11 @@ jobs:
               (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'release'))
               || steps.robot_models_changes.outputs.changed == 'true'
             ) && '-DUR_ROBOT_DRIVER_RUN_ROBOT_MODELS_TEST=ON' || '' }}
+          # ccache only trims the parts of the cache it writes to, so trim the whole cache before it is saved.
           AFTER_SCRIPT: >-
-            set +u
+            ccache --cleanup
+            && ccache --show-stats
+            && set +u
             && source "/opt/ros/$ROS_DISTRO/setup.bash"
             && { [ ! -f "$BASEDIR/upstream_ws/install/setup.bash" ] || source "$BASEDIR/upstream_ws/install/setup.bash"; }
             && cd "$BASEDIR/target_ws"
@@ -142,6 +151,14 @@ jobs:
             && set -u
             && colcon test --event-handlers desktop_notification- status- terminal_title- console_direct+ --executor sequential --ctest-args -LE ursim -j1
             && colcon test-result --verbose
+      - name: Save ccache
+        # A cache saved by a pull request can only be restored by that pull request. Pull requests restore the cache
+        # of their base branch instead.
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-${{ env.CACHE_PREFIX }}-${{ github.sha }}-${{ github.run_id }}
       - name: Cache built workspace
         uses: actions/cache/save@v6
         with:
