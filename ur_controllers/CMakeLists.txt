@@ -226,6 +226,13 @@ if(BUILD_TESTING)
     controller_manager::controller_manager
     ros2_control_test_assets::ros2_control_test_assets
   )
+  ament_add_gmock(test_passthrough_trajectory_controller
+    test/test_passthrough_trajectory_controller.cpp
+  )
+  target_link_libraries(test_passthrough_trajectory_controller
+    ${PROJECT_NAME}
+    hardware_interface::hardware_interface
+  )
   ament_add_gmock(test_tool_contact_controller
     test/test_tool_contact_controller.cpp
   )

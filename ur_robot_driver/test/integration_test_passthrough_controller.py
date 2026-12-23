@@ -36,6 +36,7 @@ from math import pi
 import launch_testing
 import pytest
 import rclpy
+from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from control_msgs.action import FollowJointTrajectory
 from control_msgs.msg import JointTolerance
@@ -172,6 +173,36 @@ class PassthroughControllerTest(unittest.TestCase):
         )
         self.assertEqual(result.error_code, FollowJointTrajectory.Result.SUCCESSFUL)
 
+    def _send_wrist_goal(self, tf_prefix, start, offset, seconds):
+        """Send a goal that moves wrist_3_joint to offset from start. Returns the future of the goal handle."""
+        positions = list(start)
+        positions[ROBOT_JOINTS.index("wrist_3_joint")] += offset
+        return self._passthrough_forward_joint_trajectory.send_goal_async(
+            trajectory=JointTrajectory(
+                joint_names=[tf_prefix + joint for joint in ROBOT_JOINTS],
+                points=[
+                    JointTrajectoryPoint(
+                        positions=positions, time_from_start=Duration(sec=seconds, nanosec=0)
+                    )
+                ],
+            )
+        )
+
+    def _wait_for(self, future):
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=TIMEOUT_EXECUTE_TRAJECTORY)
+        self.assertTrue(future.done(), "Timeout while waiting for the action server")
+        return future.result()
+
+    def _assert_wrist_goal_executed(self, tf_prefix, goal_handle, start, offset):
+        self.assertTrue(goal_handle.accepted)
+        self.assertEqual(
+            self._wait_for(goal_handle.get_result_async()).status, GoalStatus.STATUS_SUCCEEDED
+        )
+        wrist = ROBOT_JOINTS.index("wrist_3_joint")
+        self.assertAlmostEqual(
+            self._get_current_joint_positions(tf_prefix)[wrist], start[wrist] + offset, delta=0.01
+        )
+
     #
     # Test functions
     #
@@ -215,6 +246,45 @@ class PassthroughControllerTest(unittest.TestCase):
         self._activate_passthrough_controller()
         self._send_single_point_trajectory_at_current_pose(tf_prefix)
         self._send_single_point_trajectory_at_current_pose(tf_prefix)
+
+    def test_goal_right_after_cancel_is_executed(self, tf_prefix):
+        """The end of the canceled trajectory must not be taken for the end of the next one."""
+        self._activate_passthrough_controller()
+        start = self._get_current_joint_positions(tf_prefix)
+        wrist = ROBOT_JOINTS.index("wrist_3_joint")
+
+        canceled_goal = self._wait_for(self._send_wrist_goal(tf_prefix, start, 1.0, 4))
+        self.assertTrue(canceled_goal.accepted)
+        end_time = time.time() + TIMEOUT_EXECUTE_TRAJECTORY
+        while self._get_current_joint_positions(tf_prefix)[wrist] < start[wrist] + 0.3:
+            self.assertLess(time.time(), end_time, "The robot did not start to move")
+
+        cancel_time = time.time()
+        cancel_response = self._wait_for(canceled_goal.cancel_goal_async())
+        self.assertEqual(len(cancel_response.goals_canceling), 1)
+        new_goal_future = self._send_wrist_goal(tf_prefix, start, -0.2, 4)
+        gap = time.time() - cancel_time
+        self.assertLess(gap, 0.2, "The next goal was sent too late to test anything")
+        new_goal = self._wait_for(new_goal_future)
+
+        self._assert_wrist_goal_executed(tf_prefix, new_goal, start, -0.2)
+        self.assertEqual(
+            self._wait_for(canceled_goal.get_result_async()).status, GoalStatus.STATUS_CANCELED
+        )
+
+    def test_trajectory_refused_by_robot_is_aborted(self, tf_prefix):
+        """The robot refuses a point at time 0.0 that is not the current pose."""
+        self._activate_passthrough_controller()
+        start = self._get_current_joint_positions(tf_prefix)
+        refused_goal = self._wait_for(self._send_wrist_goal(tf_prefix, start, 0.2, 0))
+        self.assertTrue(refused_goal.accepted)
+        response = self._wait_for(refused_goal.get_result_async())
+        self.assertEqual(response.status, GoalStatus.STATUS_ABORTED)
+        self.assertNotEqual(response.result.error_code, FollowJointTrajectory.Result.SUCCESSFUL)
+
+        # The next trajectory is not affected
+        new_goal = self._wait_for(self._send_wrist_goal(tf_prefix, start, 0.3, 4))
+        self._assert_wrist_goal_executed(tf_prefix, new_goal, start, 0.3)
 
     def test_quintic_trajectory(self, tf_prefix):
         # Full quintic trajectory
