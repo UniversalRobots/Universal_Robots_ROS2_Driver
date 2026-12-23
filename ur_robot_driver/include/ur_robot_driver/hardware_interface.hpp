@@ -371,9 +371,8 @@ protected:
   bool trajectory_started_ = false;
   // Number of write cycles since a cancel was sent that the robot has not answered, yet. 0 if there is none.
   size_t passthrough_cancel_cycles_ = 0;
-  // Write cycles to wait for that answer before the cancel is sent again: 5 seconds. Humble has no
-  // HardwareInfo::rw_rate, so this is set from the robot's control frequency once the driver is created.
-  size_t passthrough_cancel_timeout_cycles_ = 5 * 500;
+  // Humble has no HardwareInfo::rw_rate, so this is set from the robot's control frequency once the driver is created.
+  size_t control_frequency_ = 500;
   // Latest result from trajectory_done_callback(), applied in write()
   static constexpr int NO_TRAJECTORY_RESULT = -1;
   std::atomic<int> trajectory_result_{ NO_TRAJECTORY_RESULT };

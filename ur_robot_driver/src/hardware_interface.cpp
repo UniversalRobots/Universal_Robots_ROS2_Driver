@@ -781,7 +781,7 @@ URPositionHardwareInterface::on_configure(const rclcpp_lifecycle::State& previou
     driver_config.handle_program_state =
         std::bind(&URPositionHardwareInterface::handleRobotProgramState, this, std::placeholders::_1);
     ur_driver_ = std::make_unique<urcl::UrDriver>(driver_config);
-    passthrough_cancel_timeout_cycles_ = 5 * ur_driver_->getControlFrequency();
+    control_frequency_ = ur_driver_->getControlFrequency();
     configureToolConnectorT2();
     if (startup_tool_voltage_t2_.has_value() && !tool_t2_supported_) {
       throw std::runtime_error("tool_voltage_t2 is set, but connector T2 is not available on this robot. It requires "
@@ -1828,7 +1828,7 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
       passthrough_trajectory_transfer_state_ != 5.0) {
     // The robot answers every cancel it receives and a surplus answer would end the next trajectory. Therefore, send it
     // once, and again only if there is no answer for 5 seconds.
-    if (passthrough_cancel_cycles_ == 0 || passthrough_cancel_cycles_ >= passthrough_cancel_timeout_cycles_) {
+    if (passthrough_cancel_cycles_ == 0 || passthrough_cancel_cycles_ >= 5 * control_frequency_) {
       passthrough_cancel_cycles_ =
           send_trajectory_control(urcl::control::TrajectoryControlMessage::TRAJECTORY_CANCEL, 0) ? 1 : 0;
     } else {
@@ -1862,13 +1862,13 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
     passthrough_trajectory_transfer_state_ = 1.0;
 
     // Once we received enough points so we can move for at least 5 cycles, we start executing
-    if ((passthrough_trajectory_time_from_start_ > 5.0 / static_cast<double>(ur_driver_->getControlFrequency()) ||
+    if ((passthrough_trajectory_time_from_start_ > 5.0 / static_cast<double>(control_frequency_) ||
          point_index_received == passthrough_trajectory_size_) &&
         !trajectory_started) {
       trajectory_started = send_trajectory_control(urcl::control::TrajectoryControlMessage::TRAJECTORY_START,
                                                    trajectory_joint_positions_.size());
       if (!trajectory_started) {
-        RCLCPP_ERROR(get_logger(), "Could not start the trajectory on the robot.");
+        RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"), "Could not start the trajectory on the robot.");
         passthrough_trajectory_abort_ = 1.0;
       }
     }
@@ -1921,7 +1921,8 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
         break;
       }
       if (error) {
-        RCLCPP_ERROR(get_logger(), "Could not send trajectory point nr %zu to the robot.", i + 1);
+        RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"),
+                     "Could not send trajectory point nr %zu to the robot.", i + 1);
         break;
       }
       point_index_sent++;

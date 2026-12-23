@@ -36,8 +36,6 @@
 #include <future>
 #include <map>
 #include <memory>
-#include <mutex>
-#include <shared_mutex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -270,13 +268,6 @@ protected:
     }
   }
 
-  // Runs one cycle while the hardware interface holds the lock of a command interface.
-  void update_while_locked(const std::string& command)
-  {
-    std::unique_lock<std::shared_mutex> lock(commands_.at(command)->get_mutex());
-    std::async(std::launch::async, [this]() { update(); }).get();
-  }
-
   // Takes the points from the controller, as the hardware interface does. Returns how many it got.
   int receive_trajectory()
   {
@@ -392,32 +383,9 @@ TEST_F(PassthroughTrajectoryControllerTest, GoalSentAfterAHardwareAbortWaitsForT
 }
 
 // The action callbacks run in another thread than update(). Here, a cancel and the next goal arrive while update() is
-// writing a point of the first goal. The next goal lists its joints in another order.
-TEST_F(PassthroughTrajectoryControllerTest, GoalReplacedWhileAPointIsWrittenIsExecuted)
-{
-  const auto canceled_goal = send_goal(make_goal(1.0));
-  std::shared_ptr<Goal> new_goal;
-  commands_.at("time_from_start")->set_on_set_command_limiter([&](const double value, bool&) {
-    if (!new_goal) {
-      cancel(canceled_goal);
-      new_goal = send_goal(make_goal(2.0, true));
-    }
-    return value;
-  });
-  update();
-  set_transfer_state(TRANSFER_STATE_WAITING_FOR_POINT);
-  update();
-  ASSERT_NE(new_goal, nullptr);
-  expect_point(1.0, 1);
-
-  update(10);
-  EXPECT_EQ(abort(), 1.0);
-  expect_executed_after_stop(new_goal);
-  expect_point(2.0, 3);
-  EXPECT_EQ(wait_for_result(canceled_goal), rclcpp_action::ResultCode::CANCELED);
-}
-
-// The same while update() is aborting the first goal.
+// aborting the first goal.
+// On Humble, the command interfaces have neither a lock nor a hook, so there are no tests for a goal that is replaced
+// while a point is written, or for an interface that cannot be read.
 TEST_F(PassthroughTrajectoryControllerTest, GoalReplacedWhileItIsAbortedIsExecuted)
 {
   const auto first_goal = send_goal();
@@ -485,31 +453,6 @@ TEST_F(PassthroughTrajectoryControllerTest, TrajectoryThatEndsDuringACancelRepor
   }
   EXPECT_EQ(wait_for_result(goal), response == CancelResponse::ERROR_NONE ? rclcpp_action::ResultCode::CANCELED :
                                                                             rclcpp_action::ResultCode::SUCCEEDED);
-}
-
-// A transfer state that cannot be read does not say that the robot has stopped.
-TEST_F(PassthroughTrajectoryControllerTest, UnreadableTransferStateDoesNotStartTheNextGoal)
-{
-  const auto canceled_goal = send_goal();
-  receive_trajectory();
-  cancel(canceled_goal);
-  const auto new_goal = send_goal();
-  update();
-  update_while_locked("transfer_state");
-  EXPECT_EQ(transfer_state(), TRANSFER_STATE_IN_MOTION);
-  EXPECT_EQ(abort(), 1.0);
-  expect_executed_after_stop(new_goal);
-}
-
-TEST_F(PassthroughTrajectoryControllerTest, UnreadableAbortFlagIsNoSuccess)
-{
-  const auto goal = send_goal();
-  receive_trajectory();
-  set_abort(1.0);
-  set_transfer_state(TRANSFER_STATE_DONE);
-  update_while_locked("abort");
-  update();
-  expect_aborted(goal);
 }
 
 // A late answer of the robot to an earlier cancel can end a trajectory that it has not received.
