@@ -1,4 +1,4 @@
-controller_manager:
+/**/controller_manager:
   ros__parameters:
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
@@ -62,24 +62,24 @@ controller_manager:
     motion_primitive_forward_controller:
       type: motion_primitives_controllers/MotionPrimitivesForwardController
 
-speed_scaling_state_broadcaster:
+/**/speed_scaling_state_broadcaster:
   ros__parameters:
     state_publish_rate: 100.0
     tf_prefix: "$(var tf_prefix)"
 
-io_and_status_controller:
+/**/io_and_status_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
-ur_configuration_controller:
+/**/ur_configuration_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
-twist_controller:
+/**/twist_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
-force_torque_sensor_broadcaster:
+/**/force_torque_sensor_broadcaster:
   ros__parameters:
     sensor_name: $(var tf_prefix)tcp_fts_sensor
     state_interface_names:
@@ -93,7 +93,7 @@ force_torque_sensor_broadcaster:
     topic_name: ft_data
 
 
-joint_trajectory_controller:
+/**/joint_trajectory_controller:
   ros__parameters:
     joints:
       - $(var tf_prefix)shoulder_pan_joint
@@ -125,7 +125,7 @@ joint_trajectory_controller:
       # This will probably be changed in the future.
       # command_interface: $(var tf_prefix)speed_scaling/target_speed_fraction_cmd
 
-passthrough_trajectory_controller:
+/**/passthrough_trajectory_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
     joints:
@@ -140,7 +140,7 @@ passthrough_trajectory_controller:
       - velocity
     speed_scaling_interface_name: $(var tf_prefix)speed_scaling/speed_scaling_factor
 
-forward_velocity_controller:
+/**/forward_velocity_controller:
   ros__parameters:
     joints:
       - $(var tf_prefix)shoulder_pan_joint
@@ -151,7 +151,7 @@ forward_velocity_controller:
       - $(var tf_prefix)wrist_3_joint
     interface_name: velocity
 
-forward_effort_controller:
+/**/forward_effort_controller:
   ros__parameters:
     joints:
       - $(var tf_prefix)shoulder_pan_joint
@@ -162,7 +162,7 @@ forward_effort_controller:
       - $(var tf_prefix)wrist_3_joint
     interface_name: effort
 
-forward_position_controller:
+/**/forward_position_controller:
   ros__parameters:
     joints:
       - $(var tf_prefix)shoulder_pan_joint
@@ -173,34 +173,34 @@ forward_position_controller:
       - $(var tf_prefix)wrist_3_joint
     interface_name: position
 
-force_mode_controller:
+/**/force_mode_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
-friction_model_controller:
+/**/friction_model_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
-freedrive_mode_controller:
+/**/freedrive_mode_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
-tcp_pose_broadcaster:
+/**/tcp_pose_broadcaster:
   ros__parameters:
     frame_id: $(var tf_prefix)base
     pose_name: $(var tf_prefix)tcp_pose
     tf:
       child_frame_id: $(var tf_prefix)tool0_controller
 
-tool_contact_controller:
+/**/tool_contact_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
 
-motion_primitive_forward_controller:
+/**/motion_primitive_forward_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"
 
-gravity_update_controller:
+/**/gravity_update_controller:
   ros__parameters:
     tf_prefix: "$(var tf_prefix)"

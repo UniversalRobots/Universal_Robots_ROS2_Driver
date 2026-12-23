@@ -174,6 +174,8 @@ def launch_setup(context):
         name="rviz2",
         output="log",
         arguments=["-d", rviz_config_file],
+        # The default RViz config subscribes to the absolute name
+        remappings=[("/robot_description", "robot_description")],
     )
 
     trajectory_until_node = Node(
@@ -183,8 +185,8 @@ def launch_setup(context):
         output="screen",
         remappings=[
             (
-                "/motion_controller/follow_joint_trajectory",
-                f"/{initial_joint_controller.perform(context)}/follow_joint_trajectory",
+                "motion_controller/follow_joint_trajectory",
+                f"{initial_joint_controller.perform(context)}/follow_joint_trajectory",
             ),
         ],
     )
@@ -200,8 +202,6 @@ def launch_setup(context):
                 ParameterFile(controllers_file, allow_substs=True),
             ],
             arguments=[
-                "--controller-manager",
-                "/controller_manager",
                 "--controller-manager-timeout",
                 controller_spawner_timeout,
             ]
