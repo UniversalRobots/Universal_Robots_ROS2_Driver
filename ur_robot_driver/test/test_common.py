@@ -255,6 +255,9 @@ class ActionInterface:
             return future.result()
         pass
 
+    def send_goal_async(self, *args, **kwargs):
+        return self.__action_client.send_goal_async(self.__action_type.Goal(*args, **kwargs))
+
     def get_result(self, goal_handle, timeout):
         future_res = goal_handle.get_result_async()
 

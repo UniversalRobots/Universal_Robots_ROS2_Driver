@@ -781,6 +781,7 @@ URPositionHardwareInterface::on_configure(const rclcpp_lifecycle::State& previou
     driver_config.handle_program_state =
         std::bind(&URPositionHardwareInterface::handleRobotProgramState, this, std::placeholders::_1);
     ur_driver_ = std::make_unique<urcl::UrDriver>(driver_config);
+    control_frequency_ = ur_driver_->getControlFrequency();
     configureToolConnectorT2();
     if (startup_tool_voltage_t2_.has_value() && !tool_t2_supported_) {
       throw std::runtime_error("tool_voltage_t2 is set, but connector T2 is not available on this robot. It requires "
@@ -1080,6 +1081,8 @@ hardware_interface::return_type URPositionHardwareInterface::read(const rclcpp::
 hardware_interface::return_type URPositionHardwareInterface::write(const rclcpp::Time& time,
                                                                    const rclcpp::Duration& period)
 {
+  handle_trajectory_result();
+
   // If there is no interpreting program running on the robot, we do not want to send anything.
   // TODO(anyone): We would still like to disable the controllers requiring a writable interface. In ROS1
   // this was done externally using the controller_stopper.
@@ -1713,6 +1716,7 @@ hardware_interface::return_type URPositionHardwareInterface::perform_command_mod
     torque_controller_running_ = false;
     passthrough_trajectory_controller_running_ = true;
     passthrough_trajectory_abort_ = 0.0;
+    passthrough_cancel_cycles_ = 0;
   }
   if (start_modes_[0].size() != 0 &&
       std::find(start_modes_[0].begin(), start_modes_[0].end(), FREEDRIVE_MODE_GPIO) != start_modes_[0].end()) {
@@ -1772,17 +1776,64 @@ void URPositionHardwareInterface::stop_force_mode()
   force_mode_disable_cmd_ = NO_NEW_CMD_;
 }
 
+void URPositionHardwareInterface::handle_trajectory_result()
+{
+  const int trajectory_result = trajectory_result_.exchange(NO_TRAJECTORY_RESULT);
+  if (trajectory_result == NO_TRAJECTORY_RESULT || passthrough_trajectory_transfer_state_ == 0.0) {
+    return;
+  }
+
+  const auto result = static_cast<urcl::control::TrajectoryResult>(trajectory_result);
+  if (passthrough_cancel_cycles_ > 0) {
+    // The robot answers a cancel with CANCELED. Anything else it sent before it received the cancel.
+    if (result == urcl::control::TrajectoryResult::TRAJECTORY_RESULT_CANCELED) {
+      passthrough_cancel_cycles_ = 0;
+      passthrough_trajectory_transfer_state_ = 5.0;
+    }
+  } else if (result == urcl::control::TrajectoryResult::TRAJECTORY_RESULT_SUCCESS &&
+             passthrough_trajectory_transfer_state_ != 6.0 && point_index_sent_ == passthrough_trajectory_size_) {
+    passthrough_trajectory_abort_ = 0.0;
+    passthrough_trajectory_transfer_state_ = 5.0;
+  } else {
+    // The robot did not execute the trajectory, or this is the SUCCESS of an earlier one, since there are points left
+    // to send. This aborts the goal and sends a cancel, which makes the robot drop the points it has not read, yet.
+    passthrough_trajectory_abort_ = 1.0;
+  }
+}
+
+bool URPositionHardwareInterface::send_trajectory_control(const urcl::control::TrajectoryControlMessage message,
+                                                          const int point_number)
+{
+  return ur_driver_->writeTrajectoryControlMessage(message, point_number);
+}
+
+bool URPositionHardwareInterface::send_trajectory_point(const urcl::vector6d_t& positions,
+                                                        const urcl::vector6d_t& velocities,
+                                                        const urcl::vector6d_t* accelerations, const double time)
+{
+  return accelerations ? ur_driver_->writeTrajectorySplinePoint(positions, velocities, *accelerations, time) :
+                         ur_driver_->writeTrajectorySplinePoint(positions, velocities, time);
+}
+
 void URPositionHardwareInterface::check_passthrough_trajectory_controller()
 {
-  static double last_time = 0.0;
-  static size_t point_index_received = 0;
-  static size_t point_index_sent = 0;
-  static bool trajectory_started = false;
+  double& last_time = last_point_time_;
+  size_t& point_index_received = point_index_received_;
+  size_t& point_index_sent = point_index_sent_;
+  bool& trajectory_started = trajectory_started_;
   // See passthrough_trajectory_controller.hpp for an explanation of the passthrough_trajectory_transfer_state_ values.
 
-  // We should abort and are not in state IDLE
-  if (passthrough_trajectory_abort_ == 1.0 && passthrough_trajectory_transfer_state_ != 0.0) {
-    ur_driver_->writeTrajectoryControlMessage(urcl::control::TrajectoryControlMessage::TRAJECTORY_CANCEL);
+  // We should abort and are neither in state IDLE nor DONE
+  if (passthrough_trajectory_abort_ == 1.0 && passthrough_trajectory_transfer_state_ != 0.0 &&
+      passthrough_trajectory_transfer_state_ != 5.0) {
+    // The robot answers every cancel it receives and a surplus answer would end the next trajectory. Therefore, send it
+    // once, and again only if there is no answer for 5 seconds.
+    if (passthrough_cancel_cycles_ == 0 || passthrough_cancel_cycles_ >= 5 * control_frequency_) {
+      passthrough_cancel_cycles_ =
+          send_trajectory_control(urcl::control::TrajectoryControlMessage::TRAJECTORY_CANCEL, 0) ? 1 : 0;
+    } else {
+      passthrough_cancel_cycles_++;
+    }
   } else if (passthrough_trajectory_transfer_state_ == 6.0) {
     if (passthrough_trajectory_size_ != trajectory_joint_positions_.size()) {
       trajectory_joint_positions_.resize(passthrough_trajectory_size_);
@@ -1811,12 +1862,15 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
     passthrough_trajectory_transfer_state_ = 1.0;
 
     // Once we received enough points so we can move for at least 5 cycles, we start executing
-    if ((passthrough_trajectory_time_from_start_ > 5.0 / static_cast<double>(ur_driver_->getControlFrequency()) ||
+    if ((passthrough_trajectory_time_from_start_ > 5.0 / static_cast<double>(control_frequency_) ||
          point_index_received == passthrough_trajectory_size_) &&
         !trajectory_started) {
-      ur_driver_->writeTrajectoryControlMessage(urcl::control::TrajectoryControlMessage::TRAJECTORY_START,
-                                                trajectory_joint_positions_.size());
-      trajectory_started = true;
+      trajectory_started = send_trajectory_control(urcl::control::TrajectoryControlMessage::TRAJECTORY_START,
+                                                   trajectory_joint_positions_.size());
+      if (!trajectory_started) {
+        RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"), "Could not start the trajectory on the robot.");
+        passthrough_trajectory_abort_ = 1.0;
+      }
     }
   } else if (passthrough_trajectory_transfer_state_ == 3.0) {
     passthrough_trajectory_abort_ = 0.0;
@@ -1841,12 +1895,12 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
       if (is_valid_joint_information(trajectory_joint_positions_)) {
         if (!is_valid_joint_information(trajectory_joint_velocities_) &&
             !is_valid_joint_information(trajectory_joint_accelerations_)) {
-          ur_driver_->writeTrajectorySplinePoint(trajectory_joint_positions_[i], urcl::vector6d_t{ 0, 0, 0, 0, 0, 0 },
-                                                 trajectory_times_[i]);
+          error = !send_trajectory_point(trajectory_joint_positions_[i], urcl::vector6d_t{ 0, 0, 0, 0, 0, 0 }, nullptr,
+                                         trajectory_times_[i]);
         } else if (is_valid_joint_information(trajectory_joint_velocities_) &&
                    !is_valid_joint_information(trajectory_joint_accelerations_)) {
-          ur_driver_->writeTrajectorySplinePoint(trajectory_joint_positions_[i], trajectory_joint_velocities_[i],
-                                                 trajectory_times_[i]);
+          error = !send_trajectory_point(trajectory_joint_positions_[i], trajectory_joint_velocities_[i], nullptr,
+                                         trajectory_times_[i]);
         } else if (!is_valid_joint_information(trajectory_joint_velocities_) &&
                    is_valid_joint_information(trajectory_joint_accelerations_)) {
           RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"), "Accelerations but no velocities given. If "
@@ -1857,8 +1911,8 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
 
         } else if (is_valid_joint_information(trajectory_joint_velocities_) &&
                    is_valid_joint_information(trajectory_joint_accelerations_)) {
-          ur_driver_->writeTrajectorySplinePoint(trajectory_joint_positions_[i], trajectory_joint_velocities_[i],
-                                                 trajectory_joint_accelerations_[i], trajectory_times_[i]);
+          error = !send_trajectory_point(trajectory_joint_positions_[i], trajectory_joint_velocities_[i],
+                                         &trajectory_joint_accelerations_[i], trajectory_times_[i]);
         }
       } else {
         RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"), "Trajectory points without position "
@@ -1866,25 +1920,25 @@ void URPositionHardwareInterface::check_passthrough_trajectory_controller()
         error = true;
         break;
       }
+      if (error) {
+        RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"),
+                     "Could not send trajectory point nr %zu to the robot.", i + 1);
+        break;
+      }
       point_index_sent++;
     }
     if (error) {
       passthrough_trajectory_abort_ = 1.0;
-      passthrough_trajectory_transfer_state_ = 5.0;
-      return;
+      trajectory_started = false;  // Do not send the rest
     }
   }
 }
 
 void URPositionHardwareInterface::trajectory_done_callback(urcl::control::TrajectoryResult result)
 {
-  if (result == urcl::control::TrajectoryResult::TRAJECTORY_RESULT_FAILURE) {
-    passthrough_trajectory_abort_ = 1.0;
-  } else {
-    passthrough_trajectory_abort_ = 0.0;
-  }
-  passthrough_trajectory_transfer_state_ = 5.0;
-  return;
+  // The passthrough members are read and written by the controller in the control loop. Writing them here would race
+  // with that, so write() applies the result.
+  trajectory_result_ = static_cast<int>(result);
 }
 
 bool URPositionHardwareInterface::is_valid_joint_information(std::vector<std::array<double, 6>> data)

@@ -186,6 +186,12 @@ protected:
   void start_force_mode();
   void stop_force_mode();
   void check_passthrough_trajectory_controller();
+  // Applies the latest result from trajectory_done_callback(). Called from write().
+  void handle_trajectory_result();
+  // These send one message to the robot. False when it could not be sent, e.g. because the robot is not connected.
+  virtual bool send_trajectory_control(urcl::control::TrajectoryControlMessage message, int point_number);
+  virtual bool send_trajectory_point(const urcl::vector6d_t& positions, const urcl::vector6d_t& velocities,
+                                     const urcl::vector6d_t* accelerations, double time);
   void trajectory_done_callback(urcl::control::TrajectoryResult result);
   bool is_valid_joint_information(std::vector<std::array<double, 6>> data);
   void tool_contact_callback(urcl::control::ToolContactResult);
@@ -358,6 +364,18 @@ protected:
   std::vector<std::array<double, 6>> trajectory_joint_velocities_;
   std::vector<std::array<double, 6>> trajectory_joint_accelerations_;
   std::vector<double> trajectory_times_;
+  // Progress of check_passthrough_trajectory_controller()
+  double last_point_time_ = 0.0;
+  size_t point_index_received_ = 0;
+  size_t point_index_sent_ = 0;
+  bool trajectory_started_ = false;
+  // Number of write cycles since a cancel was sent that the robot has not answered, yet. 0 if there is none.
+  size_t passthrough_cancel_cycles_ = 0;
+  // Humble has no HardwareInfo::rw_rate, so this is set from the robot's control frequency once the driver is created.
+  size_t control_frequency_ = 500;
+  // Latest result from trajectory_done_callback(), applied in write()
+  static constexpr int NO_TRAJECTORY_RESULT = -1;
+  std::atomic<int> trajectory_result_{ NO_TRAJECTORY_RESULT };
 
   PausingState pausing_state_;
   double pausing_ramp_up_increment_;
