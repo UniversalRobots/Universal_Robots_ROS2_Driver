@@ -62,3 +62,20 @@ jobs:
       workspace_cache_key: ${{ needs.build.outputs.workspace_cache_key }}
       ci_image: ${{ needs.build.outputs.ci_image }}
       ci_image_artifact: ${{ needs.build.outputs.ci_image_artifact }}
+
+  delete_workspace_cache:
+    # The built workspace is only needed by the integration tests of this run. A failed run keeps it, so that its
+    # failed jobs can be re-run.
+    needs: [build, integration_test]
+    if: ${{ needs.integration_test.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Delete built workspace cache
+        # The token of a pull request from a fork cannot delete caches.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh cache delete "${{ needs.build.outputs.workspace_cache_key }}"
