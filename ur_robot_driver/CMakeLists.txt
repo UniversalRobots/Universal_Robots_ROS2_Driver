@@ -339,6 +339,11 @@ if(BUILD_TESTING)
       800
   )
 
+  add_launch_test(test/test_mock_hardware_namespace.py
+    TIMEOUT
+      180
+  )
+
   add_launch_test(test/urscript_interface_interruptible_startup.py
     TIMEOUT
       30

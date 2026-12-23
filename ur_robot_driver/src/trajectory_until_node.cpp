@@ -70,7 +70,7 @@ TrajectoryUntilNode::TrajectoryUntilNode(const rclcpp::NodeOptions& options)
   // Initialize a trajectory action client, to a generic action that does not exist. This is remapped via ros-args when
   // launching the node
   trajectory_action_client_ = rclcpp_action::create_client<FollowJointTrajectory>(this,
-                                                                                  "/motion_controller/"
+                                                                                  "motion_controller/"
                                                                                   "follow_joint_"
                                                                                   "trajectory",
                                                                                   clients_callback_group);
@@ -94,7 +94,7 @@ bool TrajectoryUntilNode::assign_until_action_client(std::shared_ptr<const Traje
   switch (goal->until_type) {
     case TrajectoryUntilAction::Goal::TOOL_CONTACT:
       until_action_client_variant = rclcpp_action::create_client<TCAction>(this,
-                                                                           "/tool_contact_controller/"
+                                                                           "tool_contact_controller/"
                                                                            "detect_tool_contact",
                                                                            clients_callback_group);
       break;

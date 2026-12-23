@@ -62,7 +62,7 @@ def extract_controller_names(yaml_path: Path) -> list[str]:
     indent_pattern = re.compile(r"^    (\w+):$")
 
     for line in yaml_path.read_text().splitlines():
-        if line.startswith("controller_manager:"):
+        if line.startswith("/**/controller_manager:"):
             in_controller_manager = True
             continue
         if in_controller_manager:
