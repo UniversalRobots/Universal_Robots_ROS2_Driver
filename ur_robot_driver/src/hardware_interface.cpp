@@ -2173,10 +2173,8 @@ void URPositionHardwareInterface::handleMoprimCommands()
       {
         RCLCPP_INFO(rclcpp::get_logger("URPositionHardwareInterface"), "Received Motion Primitives STOP command");
         resetMoprimCmdInterfaces();
-        build_moprim_sequence_ = false;
-        moprim_sequence_.clear();  // delete motion sequence
-        ur_driver_->writeTrajectoryControlMessage(urcl::control::TrajectoryControlMessage::TRAJECTORY_CANCEL, -1,
-                                                  urcl::RobotReceiveTimeout::millisec(2000));
+        ++moprim_stop_count_;  // the async thread drops everything queued before this
+        send_moprim_stop();
         current_moprim_execution_status_ = MoprimExecutionState::STOPPING;
         ready_for_new_moprim_ = false;
         break;
@@ -2193,7 +2191,7 @@ void URPositionHardwareInterface::handleMoprimCommands()
       {
         RCLCPP_DEBUG(rclcpp::get_logger("URPositionHardwareInterface"), "Received moprim command");
         // Push command to thread-safe queue
-        if (!moprim_cmd_queue_.push(hw_moprim_commands_)) {
+        if (!moprim_cmd_queue_.push({ hw_moprim_commands_, moprim_stop_count_ })) {
           RCLCPP_ERROR(rclcpp::get_logger("URPositionHardwareInterface"), "Failed to push command to "
                                                                           "moprim_cmd_queue_");
           return;
@@ -2204,9 +2202,11 @@ void URPositionHardwareInterface::handleMoprimCommands()
       }
     }
   }
-  // Send keepalive if current_moprim_execution_status_ is not EXECUTING
-  if (ur_driver_ && current_moprim_execution_status_ != MoprimExecutionState::EXECUTING) {
-    ur_driver_->writeKeepalive();
+  // Send keepalive if current_moprim_execution_status_ is not EXECUTING, or if the async thread is executing a sequence
+  // from before the last stop. The keepalive makes the robot drop that one.
+  if (current_moprim_execution_status_ != MoprimExecutionState::EXECUTING ||
+      moprim_sequence_stop_count_ != moprim_stop_count_) {
+    send_moprim_keepalive();
   }
 }
 
@@ -2215,12 +2215,40 @@ void URPositionHardwareInterface::resetMoprimCmdInterfaces()
   std::fill(hw_moprim_commands_.begin(), hw_moprim_commands_.end(), std::numeric_limits<double>::quiet_NaN());
 }
 
+void URPositionHardwareInterface::send_moprim_keepalive()
+{
+  if (ur_driver_) {
+    ur_driver_->writeKeepalive();
+  }
+}
+
+bool URPositionHardwareInterface::send_moprim_stop()
+{
+  return ur_driver_->writeTrajectoryControlMessage(urcl::control::TrajectoryControlMessage::TRAJECTORY_CANCEL, -1,
+                                                   urcl::RobotReceiveTimeout::millisec(2000));
+}
+
+bool URPositionHardwareInterface::execute_moprim_sequence(
+    const std::vector<std::shared_ptr<urcl::control::MotionPrimitive>>& sequence)
+{
+  return instruction_executor_->executeMotion(sequence);
+}
+
 void URPositionHardwareInterface::asyncMoprimCmdThread()
 {
   while (!async_moprim_thread_shutdown_) {
     // Check for new commands
-    if (moprim_cmd_queue_.pop(current_moprim_command_)) {
-      processMoprimMotionCmd(current_moprim_command_);
+    while (moprim_cmd_queue_.pop(current_moprim_command_)) {
+      if (current_moprim_command_.stop_count != moprim_sequence_stop_count_) {
+        // There was a stop in between, so this command does not belong to the sequence collected so far.
+        moprim_sequence_stop_count_ = current_moprim_command_.stop_count;
+        build_moprim_sequence_ = false;
+        moprim_sequence_.clear();
+      }
+      if (current_moprim_command_.stop_count == moprim_stop_count_) {
+        processMoprimMotionCmd(current_moprim_command_.values);
+        break;
+      }
     }
     // Small sleep to prevent busy waiting
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -2255,7 +2283,7 @@ void URPositionHardwareInterface::processMoprimMotionCmd(const std::array<double
                     moprim_sequence_.size());
         build_moprim_sequence_ = false;
         current_moprim_execution_status_ = MoprimExecutionState::EXECUTING;
-        bool success = instruction_executor_->executeMotion(moprim_sequence_);
+        bool success = execute_moprim_sequence(moprim_sequence_);
         moprim_sequence_.clear();
         if (success) {
           current_moprim_execution_status_ = MoprimExecutionState::SUCCESS;
