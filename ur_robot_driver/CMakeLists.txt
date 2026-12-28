@@ -313,6 +313,17 @@ if(BUILD_TESTING)
     ${motion_primitives_controllers_INCLUDE_DIRS}
   )
 
+  ament_add_gmock(test_motion_primitive_handover
+    test/test_motion_primitive_handover.cpp
+  )
+  target_link_libraries(test_motion_primitive_handover
+    ur_robot_driver_plugin
+  )
+  target_include_directories(test_motion_primitive_handover PRIVATE
+    include
+    ${motion_primitives_controllers_INCLUDE_DIRS}
+  )
+
   ament_add_gmock(test_passthrough_trajectory_cancel
     test/test_passthrough_trajectory_cancel.cpp
   )
