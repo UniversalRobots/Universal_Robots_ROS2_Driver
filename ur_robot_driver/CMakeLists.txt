@@ -431,6 +431,10 @@ if(BUILD_TESTING)
         ursim
         dashboard_g5
     )
+    add_launch_test(test/integration_test_motion_primitives.py
+      TIMEOUT
+        800
+    )
     add_launch_test(test/integration_test_io_controller.py
       TIMEOUT
         800
