@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.28.3)
 project(ur_calibration)
 
+# Default to off as this needs an externally started robot / URSim. This is the same option as in ur_robot_driver, so
+# passing it once enables the integration tests of both packages.
+option(
+  UR_ROBOT_DRIVER_BUILD_INTEGRATION_TESTS
+  "Build integration tests that run against an externally started robot / URSim"
+  OFF
+)
+
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic -Wno-unused-parameter)
 endif()
@@ -85,6 +93,18 @@ if(BUILD_TESTING)
   target_link_libraries(calibration_test
     calibration
   )
+
+  if(${UR_ROBOT_DRIVER_BUILD_INTEGRATION_TESTS})
+    find_package(launch_testing_ament_cmake REQUIRED)
+
+    # Labelled "ursim" like the integration tests in ur_robot_driver, see the comment there.
+    add_launch_test(test/integration_test_calibration_extraction.py
+      TIMEOUT
+        300
+      LABELS
+        ursim
+    )
+  endif()
 endif()
 
 ament_export_include_directories(

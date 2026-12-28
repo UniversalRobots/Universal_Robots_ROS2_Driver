@@ -130,7 +130,7 @@ red pipeline there should be a corresponding issue labeled with [ci-failure](htt
 Each of these stages also performs integration tests using ursim. In order to execute these tests locally, they have to be enabled:
 
   ```
-  colcon build --packages-select ur_robot_driver --cmake-args -DUR_ROBOT_DRIVER_BUILD_INTEGRATION_TESTS=On
+  colcon build --packages-select ur_robot_driver ur_calibration --cmake-args -DUR_ROBOT_DRIVER_BUILD_INTEGRATION_TESTS=On
   ```
 
 ### CI layout (build / integration test split)
@@ -152,6 +152,6 @@ To reproduce a CI integration-test run locally (UR15 / PolyScope X example):
   ```bash
   export UR_CI_UR_TYPE=ur15
   ros2 run ur_client_library start_ursim.sh -m ur15 -v 10.12.0 -n ursim &
-  colcon test --packages-select ur_robot_driver --ctest-args -L ursim -LE dashboard_g5
+  colcon test --packages-select ur_robot_driver ur_calibration --ctest-args -L ursim -LE dashboard_g5
   colcon test-result --verbose
   ```
