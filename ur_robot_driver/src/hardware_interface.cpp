@@ -1268,6 +1268,13 @@ hardware_interface::return_type URPositionHardwareInterface::write(const rclcpp:
     packet_read_ = false;
   }
 
+  if (motion_primitives_forward_controller_running_ && !std::isnan(hw_moprim_commands_[0])) {
+    // The command was not taken in this cycle, e.g. since there was no new data package. The controller would overwrite
+    // it with its next one.
+    ready_for_new_moprim_ = false;
+    hw_moprim_states_[1] = 0.0;
+  }
+
   push_command_mirrors(command_mirrors_, false);
 
   return hardware_interface::return_type::OK;
