@@ -402,8 +402,16 @@ protected:
   // Async thread handling
   std::shared_ptr<std::thread> async_moprim_cmd_thread_;
   std::atomic_bool async_moprim_thread_shutdown_;
-  realtime_tools::LockFreeSPSCQueue<std::array<double, 25>, 1024> moprim_cmd_queue_;
-  std::array<double, 25> current_moprim_command_;
+  // Each command carries the number of stops seen when it was queued. The async thread drops the ones from before the
+  // last stop.
+  struct QueuedMoprimCommand
+  {
+    std::array<double, 25> values;
+    uint32_t stop_count;
+  };
+  realtime_tools::LockFreeSPSCQueue<QueuedMoprimCommand, 1024> moprim_cmd_queue_;
+  QueuedMoprimCommand current_moprim_command_;
+  std::atomic<uint32_t> moprim_stop_count_{ 0 };
 
   // Status for communication with controller
   bool motion_primitives_forward_controller_running_;
@@ -421,11 +429,15 @@ protected:
   // flag to put all following primitives into a motion sequence instead of sending single primitives
   std::atomic_bool build_moprim_sequence_{ false };
   std::vector<std::shared_ptr<urcl::control::MotionPrimitive>> moprim_sequence_;
+  uint32_t moprim_sequence_stop_count_{ 0 };  // Stop count of the commands in moprim_sequence_
 
   void handleMoprimCommands();
   void resetMoprimCmdInterfaces();
   void asyncMoprimCmdThread();
   void processMoprimMotionCmd(const std::array<double, 25>& command);
+  // These two talk to the robot. The second one returns when the motion is over.
+  virtual bool send_moprim_stop();
+  virtual bool execute_moprim_sequence(const std::vector<std::shared_ptr<urcl::control::MotionPrimitive>>& sequence);
   bool getMoprimTimeOrVelAndAcc(const std::array<double, 25>& command, double& velocity, double& acceleration,
                                 double& move_time);
   bool getMoprimVelAndAcc(const std::array<double, 25>& command, double& velocity, double& acceleration,
