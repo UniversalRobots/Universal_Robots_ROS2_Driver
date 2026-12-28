@@ -429,13 +429,14 @@ protected:
   // flag to put all following primitives into a motion sequence instead of sending single primitives
   std::atomic_bool build_moprim_sequence_{ false };
   std::vector<std::shared_ptr<urcl::control::MotionPrimitive>> moprim_sequence_;
-  uint32_t moprim_sequence_stop_count_{ 0 };  // Stop count of the commands in moprim_sequence_
+  std::atomic<uint32_t> moprim_sequence_stop_count_{ 0 };  // Stop count of the commands in moprim_sequence_
 
   void handleMoprimCommands();
   void resetMoprimCmdInterfaces();
   void asyncMoprimCmdThread();
   void processMoprimMotionCmd(const std::array<double, 25>& command);
-  // These two talk to the robot. The second one returns when the motion is over.
+  // These three talk to the robot. The last one returns when the motion is over.
+  virtual void send_moprim_keepalive();
   virtual bool send_moprim_stop();
   virtual bool execute_moprim_sequence(const std::vector<std::shared_ptr<urcl::control::MotionPrimitive>>& sequence);
   bool getMoprimTimeOrVelAndAcc(const std::array<double, 25>& command, double& velocity, double& acceleration,

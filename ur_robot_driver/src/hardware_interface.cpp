@@ -2202,15 +2202,24 @@ void URPositionHardwareInterface::handleMoprimCommands()
       }
     }
   }
-  // Send keepalive if current_moprim_execution_status_ is not EXECUTING
-  if (ur_driver_ && current_moprim_execution_status_ != MoprimExecutionState::EXECUTING) {
-    ur_driver_->writeKeepalive();
+  // Send keepalive if current_moprim_execution_status_ is not EXECUTING, or if the async thread is executing a sequence
+  // from before the last stop. The keepalive makes the robot drop that one.
+  if (current_moprim_execution_status_ != MoprimExecutionState::EXECUTING ||
+      moprim_sequence_stop_count_ != moprim_stop_count_) {
+    send_moprim_keepalive();
   }
 }
 
 void URPositionHardwareInterface::resetMoprimCmdInterfaces()
 {
   std::fill(hw_moprim_commands_.begin(), hw_moprim_commands_.end(), std::numeric_limits<double>::quiet_NaN());
+}
+
+void URPositionHardwareInterface::send_moprim_keepalive()
+{
+  if (ur_driver_) {
+    ur_driver_->writeKeepalive();
+  }
 }
 
 bool URPositionHardwareInterface::send_moprim_stop()

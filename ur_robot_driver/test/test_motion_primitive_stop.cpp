@@ -28,6 +28,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <chrono>
 #include <limits>
 #include <memory>
@@ -47,6 +48,7 @@ class MotionPrimitiveStopHw : public ur_robot_driver::URPositionHardwareInterfac
 public:
   std::vector<size_t> executed;  ///< Number of motions in each executed sequence
   int stops_sent = 0;
+  int keepalives_during_motion = 0;
 
   MotionPrimitiveStopHw()
   {
@@ -60,9 +62,17 @@ public:
     return true;
   }
 
+  void send_moprim_keepalive() override
+  {
+    keepalives_during_motion += in_motion_;
+  }
+
   bool execute_moprim_sequence(const std::vector<std::shared_ptr<urcl::control::MotionPrimitive>>& sequence) override
   {
     executed.push_back(sequence.size());
+    in_motion_ = true;
+    handleMoprimCommands();  // one control cycle while the robot is moving
+    in_motion_ = false;
     return true;
   }
 
@@ -105,6 +115,18 @@ public:
   {
     return build_moprim_sequence_ || !moprim_sequence_.empty();
   }
+
+  // What the async thread does when it is held up after its last look at the stop count
+  void execute_collected_sequence()
+  {
+    std::array<double, 25> end;
+    end.fill(0.1);
+    end[0] = static_cast<double>(MotionHelperType::MOTION_SEQUENCE_END);
+    processMoprimMotionCmd(end);
+  }
+
+private:
+  bool in_motion_ = false;
 };
 }  // namespace
 
@@ -114,6 +136,7 @@ TEST(MotionPrimitiveStop, SequenceIsExecuted)
   hw.command_sequence(5);
   hw.run_async_thread();
   EXPECT_EQ(hw.executed, (std::vector<size_t>{ 5 }));
+  EXPECT_EQ(hw.keepalives_during_motion, 0);  // The robot would drop the sequence
 }
 
 // The async thread takes one command every 10 ms, so a stop can arrive while the whole sequence is still queued.
@@ -151,6 +174,20 @@ TEST(MotionPrimitiveStop, MotionAfterAStopIsNotAddedToTheStoppedSequence)
   hw.command(MotionType::LINEAR_JOINT, std::numeric_limits<double>::quiet_NaN());
   hw.run_async_thread();
   EXPECT_FALSE(hw.collecting_sequence());
+}
+
+// The async thread looks for a stop, and then executes the sequence. If a stop comes in between, the robot has to get
+// keepalives, so that it drops the sequence.
+TEST(MotionPrimitiveStop, KeepaliveGoesOnDuringASequenceFromBeforeAStop)
+{
+  MotionPrimitiveStopHw hw;
+  hw.command(static_cast<double>(MotionHelperType::MOTION_SEQUENCE_START));
+  hw.command(MotionType::LINEAR_JOINT);
+  hw.run_async_thread();
+  hw.stop_motion();
+  hw.execute_collected_sequence();
+  EXPECT_EQ(hw.executed, (std::vector<size_t>{ 1 }));
+  EXPECT_EQ(hw.keepalives_during_motion, 1);
 }
 
 int main(int argc, char** argv)
